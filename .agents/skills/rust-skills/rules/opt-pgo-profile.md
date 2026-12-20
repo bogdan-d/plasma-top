@@ -6,6 +6,10 @@
 
 PGO uses real runtime behavior to guide compiler optimization decisions. By profiling actual workloads, the compiler learns which code paths are hot, optimizing them aggressively while deprioritizing cold paths. This can yield 10-30% performance improvements beyond standard optimizations.
 
+## Choosing a profile format
+
+Rust 1.100 stabilized `-Cprofile-sample-use=path/to/profile.prof` for LLVM sample profiles. Use it with a compatible sample profile from a representative workload. The instrumentation workflow below produces a different format for `-Cprofile-use`. Keep the flag and profile format paired.
+
 ## The PGO Process
 
 1. **Instrument**: Build with profiling instrumentation

@@ -67,14 +67,9 @@ fn greet_to_buf(name: &str, buffer: &mut String) {
 }
 ```
 
-## Comparison
+## Choosing a buffer
 
-| Approach | Allocations | Performance |
-|----------|-------------|-------------|
-| `format!()` in loop | N | Slow |
-| `write!()` to reused buffer | 1 | Fast |
-| `push_str()` + `push()` | 1 | Fastest |
-| Pre-sized `String::with_capacity()` | 1 (no realloc) | Fast |
+For composite text, reuse the destination and write directly into it. For plain decimal integers, see [`NumBuffer` and `format_into`](mem-write-over-format.md). Both approaches can still grow an undersized destination. Measure the complete operation, including any final copy.
 
 ## When format! Is Fine
 
@@ -89,25 +84,9 @@ return Err(format!("invalid input: {}", input));
 println!("Debug: {:?}", value);
 ```
 
-## Pattern: Formatter Buffer Pool
+## Ownership at the call site
 
-```rust
-use std::cell::RefCell;
-use std::fmt::Write; // for write! into the String buffer
-
-thread_local! {
-    static BUFFER: RefCell<String> = RefCell::new(String::with_capacity(256));
-}
-
-fn format_event(event: &Event) -> String {
-    BUFFER.with(|buf| {
-        let mut buf = buf.borrow_mut();
-        buf.clear();
-        write!(buf, "[{}] {}", event.level, event.message).unwrap();
-        buf.clone()  // Still one allocation per call, but no parsing
-    })
-}
-```
+Cloning a thread-local scratch string to return an owned result still copies the contents and typically allocates. Prefer accepting a destination from the caller when output can be consumed before the next write.
 
 ## Pattern: Display Implementation
 

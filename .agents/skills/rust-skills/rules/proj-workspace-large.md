@@ -57,7 +57,7 @@ members = [
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 
 # Shared dependencies - all crates use same versions
 [workspace.dependencies]

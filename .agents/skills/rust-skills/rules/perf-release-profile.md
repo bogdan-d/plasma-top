@@ -4,7 +4,9 @@
 
 ## Why It Matters
 
-The default release profile prioritizes compile speed over runtime performance. For production binaries, tuning the release profile can yield significant performance improvements (10-40% in some cases) at the cost of longer compile times.
+Measure release builds against a representative workload. LTO, code generation units, and stripping trade build time, runtime, debugging information, and binary size.
+
+Cargo 1.99 added the built-in `debug` profile. On 1.100.1, `cargo build` still selects `dev`. Use `cargo build --profile debug` to select `debug` explicitly. Since 1.99 Cargo disables incremental compilation by default in CI, so record the profile and environment when comparing build times.
 
 ## Default Profile
 

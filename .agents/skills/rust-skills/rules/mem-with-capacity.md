@@ -4,7 +4,7 @@
 
 ## Why It Matters
 
-When you know (or can estimate) the final size of a collection, pre-allocating avoids multiple reallocations as it grows. Each reallocation copies all existing elements, so avoiding them can dramatically improve performance.
+When you know (or can estimate) the final size of a collection, pre-allocating avoids multiple reallocations as it grows. Growth can move existing elements, although some allocations can grow in place.
 
 ## Bad
 
@@ -56,13 +56,22 @@ for (k, v) in pairs {
 }
 ```
 
+## Indexed construction
+
+Rust 1.100 added `Vec::from_fn(length, f)`. It initializes one element for each index in ascending order. Use it when the length is known and every index produces an element. Use `with_capacity` plus `push` for conditional insertion or early exits.
+
+```rust
+let squares = Vec::from_fn(4, |i| i * i);
+assert_eq!(squares, [0, 1, 4, 9]);
+```
+
 ## Collection Capacity Methods
 
 ```rust
 // Vec
 let mut v = Vec::with_capacity(100);
 v.reserve(50);        // Ensure at least 50 more slots
-v.reserve_exact(50);  // Ensure exactly 50 more (no extra)
+v.reserve_exact(50);  // Request space for len + 50 without deliberate over-allocation
 v.shrink_to_fit();    // Release unused capacity
 
 // String

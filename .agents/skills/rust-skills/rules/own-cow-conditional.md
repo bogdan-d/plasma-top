@@ -119,6 +119,20 @@ fn collect_errors<'a>(
 }
 ```
 
+## Lossy UTF-8 conversion
+
+Use `String::from_utf8_lossy(&bytes)` to borrow valid UTF-8 from a slice. When you own a `Vec<u8>` and need a `String`, Rust 1.99 added `String::from_utf8_lossy_owned`. After a failed strict conversion, `FromUtf8Error::into_utf8_lossy` consumes the error and converts its bytes. Use lossy conversion only when replacement characters are acceptable.
+
+```rust
+use std::borrow::Cow;
+
+let bytes = b"ready".to_vec();
+assert!(matches!(String::from_utf8_lossy(&bytes), Cow::Borrowed(_)));
+assert_eq!(String::from_utf8_lossy_owned(bytes), "ready");
+let error = String::from_utf8(vec![0xff]).expect_err("invalid byte");
+assert_eq!(error.into_utf8_lossy(), "�");
+```
+
 ## When to Use Cow
 
 | Situation | Use Cow? |

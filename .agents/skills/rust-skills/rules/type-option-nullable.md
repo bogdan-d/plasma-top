@@ -77,6 +77,19 @@ fn get_user_country(id: u64) -> Option<String> {
 }
 ```
 
+## Mapping with a default
+
+Since Rust 1.98, `Option::map_or_default` and `Result::map_or_default` produce the output type's default on `None` or `Err`. Use this only when losing the distinction is intentional. In particular, keep missing sensor readings distinct from measured zero.
+
+```rust
+fn label_width(label: Option<&str>) -> usize {
+    label.map_or_default(str::len)
+}
+
+assert_eq!(label_width(None), 0);
+assert_eq!(label_width(Some("cpu")), 3);
+```
+
 ## Struct Fields
 
 ```rust

@@ -14,59 +14,29 @@ The `clippy::nursery` group contains lints that are correct and useful but still
 nursery = "warn"
 ```
 
-## Good
+## Select rules by diagnostic
 
 ```toml
-# Cargo.toml — selectively enable high-value nursery lints
 [lints.clippy]
-# Catches lock/guard held longer than necessary (overlaps with async issues)
 significant_drop_tightening = "warn"
-# Flags .clone() calls that could be avoided by moving
 redundant_clone = "warn"
-# Replace TypeName with Self inside impl blocks
 use_self = "warn"
-# Avoid redundant else after a diverging if
-redundant_else = "warn"
-# Prefer or_default() over or(Default::default())
 or_fun_call = "warn"
 ```
 
+Check the pinned Clippy with `clippy-driver -W help` before assigning a group. In Clippy 0.1.100, `redundant_else` belongs to `pedantic`. The nursery lint `or_fun_call` catches eager fallback calls where a closure could defer work.
+
+When only a copied value is needed, end the lock scope before expensive work. An explicit `drop(guard)` before that work also releases the lock.
+
 ```rust
-// significant_drop_tightening example — lint fires here:
-fn process(state: &Mutex<Vec<u32>>) -> usize {
-    let guard = state.lock().unwrap();
-    let len = guard.len();
-    drop(guard);          // lint suggests dropping earlier, before the return
+use std::sync::Mutex;
+
+fn process(state: &Mutex<Vec<u32>>, expensive_work: impl FnOnce()) -> usize {
+    let len = state.lock().expect("state lock poisoned").len();
     expensive_work();
     len
 }
-
-// use_self example — lint fires here:
-impl MyStruct {
-    fn new() -> MyStruct {   // should be -> Self
-        MyStruct { value: 0 }
-    }
-}
-
-// Correct:
-impl MyStruct {
-    fn new() -> Self {
-        Self { value: 0 }
-    }
-}
 ```
-
-## Suggested Starter Set
-
-| Lint | What it catches |
-|------|----------------|
-| `significant_drop_tightening` | Guards/locks held longer than needed |
-| `redundant_clone` | `.clone()` where a move suffices |
-| `use_self` | Type name repeated inside `impl` block |
-| `redundant_else` | `else` after diverging `if` branch |
-| `or_fun_call` | `or(Default::default())` → `or_default()` |
-
-Start with this set. Add more only after reviewing what they flag in your codebase.
 
 ## See Also
 

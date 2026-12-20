@@ -6,7 +6,18 @@
 
 The `clippy::cargo` lint group checks Cargo.toml for issues that affect publishing and dependency management. For crates intended for crates.io, these checks help ensure a professional, well-configured package.
 
-## Configuration
+## Cargo manifest lints
+
+Cargo 1.100 can check unused dependencies directly. The `cargo` table below controls Cargo itself. The separate `clippy::cargo` group checks package metadata, features and version declarations.
+
+```toml
+[lints.cargo]
+unused_dependencies = "warn"
+```
+
+Run `cargo check --all-targets --all-features` when the features can be combined. Verify target-specific, optional, build, and test uses before removing a dependency. Cargo's lint levels are independent of flags passed to Clippy after `--`.
+
+## Clippy configuration
 
 ```toml
 # Cargo.toml
@@ -36,24 +47,17 @@ version = "0.1.0"
 ### Dependency Issues
 
 ```toml
-# WARN: feature used but not defined
-# WARN: dependency version not specified
 [dependencies]
 serde = "*"  # Bad: any version
-tokio = { git = "..." }  # WARN for published crates
 ```
 
 ### Feature Issues
 
 ```toml
-# WARN: negative_feature_names
 [features]
-no-std = []  # Should be: std = [] (opt-out vs opt-in)
-
-# WARN: redundant_feature_names
-[features]
-default = ["feature-a"]
-feature-a = []  # Feature name matches crate name
+default = ["use-logging"]
+no-std = []       # negative_feature_names suggests a positive feature such as std
+use-logging = []  # redundant_feature_names suggests logging
 ```
 
 ## Notable Lints
@@ -63,7 +67,7 @@ feature-a = []  # Feature name matches crate name
 | `cargo_common_metadata` | Missing description/license/repository |
 | `multiple_crate_versions` | Same crate at different versions |
 | `negative_feature_names` | Features like `no-std` instead of `std` |
-| `redundant_feature_names` | Feature same as crate name |
+| `redundant_feature_names` | Redundant prefixes or suffixes such as `use-` |
 | `wildcard_dependencies` | Using `*` for version |
 
 ## Complete Cargo.toml
@@ -73,7 +77,7 @@ feature-a = []  # Feature name matches crate name
 name = "my-crate"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 
 # Required for cargo lint satisfaction
 description = "A short description of what this crate does"
@@ -107,12 +111,7 @@ cargo = "warn"
 # syn v2.0.48
 ```
 
-Fix by updating dependencies or using `[patch]`:
-
-```toml
-[patch.crates-io]
-old-dep = { git = "...", branch = "syn-2" }
-```
+Inspect `cargo tree -d` and `cargo tree -i name@version` to identify which parent requires each version. Update compatible parents first. Distinct incompatible version requirements may legitimately coexist. A `[patch]` still has to satisfy the original version requirements.
 
 ## When to Disable
 
@@ -127,7 +126,7 @@ Or selectively:
 
 ```toml
 [lints.clippy]
-cargo = "warn"
+cargo = { level = "warn", priority = -1 }
 multiple_crate_versions = "allow"  # Acceptable in this project
 ```
 

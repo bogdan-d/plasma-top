@@ -2,120 +2,32 @@
 
 > Use `extend()` to reuse collections on stable Rust
 
-## Why It Matters
+## Reusing a scratch buffer
 
-`extend()` adds iterator results to an existing collection, reusing its allocation. This avoids the allocation that `collect()` would make for a new collection.
-
-> **Nightly only:** `collect_into` requires `#![feature(iter_collect_into)]` (tracking issue [#94780](https://github.com/rust-lang/rust/issues/94780)). Rust 1.97.1 rejects that feature on stable; use `extend()`.
-
-## Bad
+When a consumer only needs a slice for the duration of a call, clear the same `Vec` between batches and extend it from the next iterator. The buffer keeps its capacity and can grow if a later batch is larger.
 
 ```rust
-// Allocates new Vec each time
-fn process_batches(batches: Vec<Vec<i32>>) -> Vec<Vec<i32>> {
-    batches.into_iter()
-        .map(|batch| {
-            batch.into_iter()
-                .filter(|x| *x > 0)
-                .collect::<Vec<_>>()  // New allocation per batch
-        })
-        .collect()
-}
-
-// Can't reuse cleared buffer
-fn filter_loop(data: &[Vec<i32>]) {
-    for batch in data {
-        let filtered: Vec<_> = batch.iter()
-            .filter(|&&x| x > 0)
-            .copied()
-            .collect();  // New allocation each iteration
-        process(&filtered);
-    }
-}
-```
-
-## Good (Stable: `extend`)
-
-```rust
-// Stable approach: reuse buffer with extend
-fn filter_loop(data: &[Vec<i32>]) {
+fn filter_batches(data: &[Vec<i32>], mut process: impl FnMut(&[i32])) {
     let mut buffer = Vec::new();
-    
     for batch in data {
-        buffer.clear();  // Keep allocation
-        buffer.extend(
-            batch.iter()
-                .filter(|&&x| x > 0)
-                .copied()
-        );
-        process(&buffer);
-    }
-}
-```
-
-## Nightly: collect_into
-
-```rust
-#![feature(iter_collect_into)]
-
-// Reuse buffer with collect_into (nightly only)
-fn filter_loop_nightly(data: &[Vec<i32>]) {
-    let mut buffer = Vec::new();
-    
-    for batch in data {
-        buffer.clear();  // Keep allocation
-        batch.iter()
-            .filter(|&&x| x > 0)
-            .copied()
-            .collect_into(&mut buffer);
+        buffer.clear();
+        buffer.extend(batch.iter().copied().filter(|&x| x > 0));
         process(&buffer);
     }
 }
 
+let mut sums = Vec::new();
+filter_batches(&[vec![1, -2, 3], vec![-1]], |batch| {
+    sums.push(batch.iter().sum::<i32>());
+});
+assert_eq!(sums, [4, 0]);
 ```
 
-## Pattern: Transform and Reuse
+Use `collect()` when each result needs independent ownership. Some iterators consuming a `Vec` can reuse its allocation. Measuring that case separately avoids assuming a fresh allocation for every `collect()`.
 
-```rust
-fn transform_batches(batches: &[Vec<RawData>]) -> Vec<ProcessedData> {
-    let mut temp = Vec::new();
-    let mut all_results = Vec::new();
-    
-    for batch in batches {
-        temp.clear();
-        temp.extend(batch.iter().map(ProcessedData::from));
-        
-        // Process temp, append to results
-        all_results.extend(temp.drain(..).filter(|p| p.is_valid()));
-    }
-    
-    all_results
-}
-```
+## Nightly boundary
 
-## Supported Collections
-
-`extend()` works with any type implementing `Extend`:
-
-```rust
-use std::collections::{HashSet, HashMap, VecDeque};
-
-let mut vec = Vec::new();
-let mut set = HashSet::new();
-let mut deque = VecDeque::new();
-
-vec.extend(0..10);
-set.extend(0..10);
-deque.extend(0..10);
-```
-
-## Comparison
-
-| Method | Allocation | Buffer Reuse |
-|--------|------------|--------------|
-| `.collect()` | New each time | No |
-| `buf.extend(iter)` | Reuses buffer | Yes |
-| Nightly `.collect_into(&mut buf)` | Reuses buffer | Yes |
+Rust 1.100.1 still gates `Iterator::collect_into` behind `iter_collect_into` ([tracking issue #94780](https://github.com/rust-lang/rust/issues/94780)). On stable Rust, call `buffer.extend(iter)` for collections implementing `Extend`.
 
 ## See Also
 

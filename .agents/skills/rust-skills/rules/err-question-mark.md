@@ -77,6 +77,20 @@ fn load_user(id: u64) -> Result<User> {
 }
 ```
 
+## Boolean validation
+
+Rust 1.98 added `bool::ok_or` and `bool::ok_or_else`. They produce `Ok(())` on success. Use the lazy form when constructing the error needs work.
+
+```rust
+fn validate_port(port: u16) -> Result<u16, String> {
+    (port != 0).ok_or_else(|| format!("invalid port {port}"))?;
+    Ok(port)
+}
+
+assert!(validate_port(0).is_err());
+assert_eq!(validate_port(443), Ok(443));
+```
+
 ## ? with Option
 
 ```rust

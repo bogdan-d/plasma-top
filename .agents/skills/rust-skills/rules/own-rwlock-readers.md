@@ -4,7 +4,7 @@
 
 ## Why It Matters
 
-`Mutex<T>` allows only one thread to access data at a time, even for reads. `RwLock<T>` allows multiple concurrent readers OR one exclusive writer. For read-heavy workloads, this dramatically improves throughput by eliminating unnecessary serialization of read operations.
+`Mutex<T>` allows only one thread to access data at a time, even for reads. `RwLock<T>` allows multiple concurrent readers OR one exclusive writer. Measure contention before changing a lock. Read frequency alone cannot predict throughput.
 
 ## Bad
 
@@ -46,13 +46,13 @@ fn update_setting(config: &RwLock<Config>, key: &str, value: &str) {
 
 ## parking_lot::RwLock
 
-Prefer `parking_lot::RwLock` for better performance:
+Consider `parking_lot::RwLock` if you need an upgradable read guard and the project accepts the dependency.
 
 ```rust
 use parking_lot::RwLock;
 use std::sync::Arc;
 
-let data = Arc::new(RwLock::new(HashMap::new()));
+let data = Arc::new(RwLock::new(std::collections::HashMap::<String, String>::new()));
 
 // Read - no unwrap needed
 let value = data.read().get("key").cloned();
@@ -74,21 +74,26 @@ RwLock has overhead for tracking readers. It can be slower than Mutex when:
 
 | Scenario | Better Choice |
 |----------|---------------|
-| Writes are frequent (>20% of operations) | `Mutex` |
+| Writes are frequent | `Mutex` |
 | Lock held very briefly | `Mutex` |
 | Single-threaded | `RefCell` |
 | Reads dominate, lock held longer | `RwLock` |
 
-## Write Starvation
+## Write starvation and downgrading
 
-Standard `RwLock` may starve writers if readers are continuous. `parking_lot::RwLock` is fair by default.
+The standard library leaves scheduling policy to the operating system. Measure writer latency when readers are frequent.
+
+`RwLockWriteGuard::downgrade` has been stable since Rust 1.92. It turns a write guard into a read guard atomically, so no other writer can change the data between the update and the read. It provides no fairness guarantee.
 
 ```rust
-// parking_lot is writer-fair, preventing starvation
-use parking_lot::RwLock;
+use std::sync::{RwLock, RwLockWriteGuard};
 
-// Or use std with explicit fairness (nightly)
-// #![feature(rwlock_downgrade)]
+let state = RwLock::new(0);
+let mut write = state.write().expect("lock poisoned");
+*write = 42;
+let read = RwLockWriteGuard::downgrade(write);
+assert_eq!(*read, 42);
+assert!(state.try_write().is_err());
 ```
 
 ## Real-World Pattern: Cached Computation

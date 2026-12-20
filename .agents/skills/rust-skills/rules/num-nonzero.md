@@ -4,7 +4,7 @@
 
 ## Why It Matters
 
-`NonZeroU32`, `NonZeroI64`, and their siblings (available for all integer primitives in `std::num`) make zero unrepresentable at the type level — you cannot construct one without going through `NonZeroU32::new(n)`, which returns `Option<NonZeroU32>`. This pushes the zero-check to the construction site and eliminates defensive zero-checks throughout the rest of the code. As a bonus, the compiler uses the zero bit-pattern as a *niche*, so `Option<NonZeroU32>` is exactly the same size as `u32` — no overhead for the `Option` tag.
+`NonZeroU32`, `NonZeroI64`, and their siblings (available for all integer primitives in `std::num`) make zero unrepresentable at the type level — use `NonZeroU32::new(n)` to check a primitive value or parse directly into the nonzero type. This pushes the zero-check to the construction site and eliminates defensive zero-checks throughout the rest of the code. As a bonus, the compiler uses the zero bit-pattern as a *niche*, so `Option<NonZeroU32>` is exactly the same size as `u32` — no overhead for the `Option` tag.
 
 ## Bad
 
@@ -34,6 +34,7 @@ fn divide(numerator: u32, denominator: NonZeroU32) -> u32 {
 
 // ID is guaranteed non-zero; Option<WidgetId> is free
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(transparent)]
 struct WidgetId(NonZeroU32);
 
 impl WidgetId {
@@ -80,13 +81,25 @@ mod tests {
 }
 ```
 
+## Parsing nonzero integers
+
+Since Rust 1.98, `NonZeroU32::from_str_radix` handles a known radix and rejects zero, malformed input, and overflow. For decimal text, use `parse::<NonZeroU32>()`. Validate any user-supplied radix before calling the method because a radix outside `2..=36` panics.
+
+```rust
+use std::num::NonZeroU32;
+
+let id = NonZeroU32::from_str_radix("2a", 16).expect("valid hexadecimal ID");
+assert_eq!(id.get(), 42);
+assert!(NonZeroU32::from_str_radix("0", 16).is_err());
+```
+
 ## Key Points
 
 - All `NonZero*` types live in `std::num`: `NonZeroU8`, `NonZeroU16`, `NonZeroU32`, `NonZeroU64`, `NonZeroU128`, `NonZeroUsize`, and their signed counterparts.
 - **Construction**: `NonZeroU32::new(n) -> Option<NonZeroU32>`. Use `NonZeroU32::new(n).expect("n must be non-zero")` only at well-verified program boundaries, not in production fallible paths.
 - **Access**: `.get()` returns the inner primitive value.
 - **Arithmetic**: `NonZeroU32` does not implement `Add`/`Sub` directly (the result could be zero). Extract with `.get()`, do arithmetic, and reconstruct with `NonZeroU32::new(result)?`.
-- **Niche optimization** applies to `Option` and `Result`: the compiler stores the `None`/`Err` discriminant in the zero bit-pattern, so no extra word is needed. This also applies to custom newtypes that wrap `NonZero*`.
+- `Option<NonZeroU32>` has the layout of `u32`. Use `#[repr(transparent)]` on a single-field wrapper when relying on that guarantee. A `Result` with an arbitrary error payload may require more space.
 
 ## See Also
 

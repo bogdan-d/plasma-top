@@ -19,8 +19,8 @@ jobs:
   fmt:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.97.1
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: rustfmt
       - run: cargo fmt --all --check
@@ -30,7 +30,7 @@ jobs:
 
 ```yaml
 fmt:
-  image: rust:1.97.1
+  image: rust:1.100.1
   script:
     - rustup component add rustfmt
     - cargo fmt --all --check
@@ -53,8 +53,7 @@ Create `rustfmt.toml` for custom settings:
 edition = "2024"
 max_width = 100
 use_small_heuristics = "Max"
-imports_granularity = "Module"
-group_imports = "StdExternalCrate"
+style_edition = "2024"
 reorder_imports = true
 ```
 
@@ -66,8 +65,7 @@ reorder_imports = true
 | `tab_spaces` | 4 | Spaces per indent |
 | `edition` | "2015" | Rust edition |
 | `use_small_heuristics` | "Default" | Layout heuristics |
-| `imports_granularity` | "Preserve" | Import grouping |
-| `group_imports` | "Preserve" | Import ordering |
+| `style_edition` | Follows the edition when inferred | Formatting conventions |
 
 ## Running Locally
 
@@ -78,8 +76,8 @@ cargo fmt --all --check
 # Apply formatting
 cargo fmt --all
 
-# Format specific file
-cargo fmt -- src/main.rs
+# Format a standalone source file
+rustfmt --edition 2024 --style-edition 2024 src/helpers.rs
 
 # Check with verbose output
 cargo fmt --all --check -- --verbose
@@ -97,17 +95,7 @@ cargo fmt -p my-package
 
 ## Ignoring Files
 
-In `rustfmt.toml`:
-
-```toml
-# Skip generated files
-ignore = [
-    "src/generated/*",
-    "build.rs",
-]
-```
-
-Or in code:
+Use an item-level attribute on stable Rust. To skip a generated module, place the attribute on its declaration.
 
 ```rust
 #[rustfmt::skip]
@@ -124,12 +112,14 @@ const MATRIX: [[i32; 4]; 4] = [
 
 ## Nightly Features
 
-Some options require nightly:
+Stable rustfmt warns and ignores these settings. Keep them out of configurations used by stable CI.
 
 ```toml
 # rustfmt.toml (nightly only)
 unstable_features = true
 imports_granularity = "Crate"
+group_imports = "StdExternalCrate"
+ignore = ["src/generated", "build.rs"]
 wrap_comments = true
 format_code_in_doc_comments = true
 ```

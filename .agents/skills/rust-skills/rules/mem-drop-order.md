@@ -64,55 +64,29 @@ struct DatabaseSession {
 
 Fields drop in declaration order, so the field at the top of the struct drops first.
 
-## Controlling Drop Order for Locals
+## Local cleanup
 
-Local variables drop in **reverse** declaration order, which is often what you want (last-in, first-out). When the natural order is wrong, use explicit `drop`:
+Locals drop in reverse declaration order. Acquire a lock before creating a transaction that needs it, then finish the transaction before releasing the guard. Use a nested scope to make the order visible on early returns as well.
 
-```rust
-fn process() {
-    let conn = open_connection();   // dropped third (last to drop)
-    let txn  = begin_transaction(); // dropped second
-    let guard = acquire_lock();     // dropped first — WRONG if txn needs the lock
+## Scoped cleanup with DropGuard
 
-    // fix: drop guard explicitly before txn and conn drop naturally
-    do_work(&txn);
-    drop(guard); // lock released here
-    txn.commit(); // runs before conn closes
-} // conn drops here
-# fn open_connection() -> () {}
-# fn begin_transaction() -> () {}
-# fn acquire_lock() -> () {}
-# fn do_work(_: &()) {}
-# trait Commit { fn commit(self); }
-# impl Commit for () { fn commit(self) {} }
-```
-
-## `ManuallyDrop` for Full Control
-
-When you need to opt completely out of automatic drop (e.g., in `unsafe` code, or to move a value out of a struct in `Drop`), use `std::mem::ManuallyDrop`:
+Rust 1.100 added `std::mem::DropGuard`. Use it for a local cleanup action on scope exit. `DropGuard::dismiss` returns the wrapped value and skips the closure. A named type with a `Drop` implementation is often clearer for a reusable resource.
 
 ```rust
-use std::mem::ManuallyDrop;
+use std::mem::DropGuard;
 
-struct ResourcePair {
-    // child must be cleaned up before parent
-    child: ManuallyDrop<Child>,
-    parent: Parent,
+let mut pending = true;
+{
+    let _reset = DropGuard::new(&mut pending, |flag| *flag = false);
+    // Early returns from this scope also run the cleanup.
 }
+assert!(!pending);
 
-impl Drop for ResourcePair {
-    fn drop(&mut self) {
-        // SAFETY: `child` is not accessed after this point
-        unsafe { ManuallyDrop::drop(&mut self.child) };
-        // `parent` drops automatically after this block
-    }
-}
-
-struct Child;
-struct Parent;
+let guarded = DropGuard::new(42, |_| panic!("unexpected cleanup"));
+assert_eq!(DropGuard::dismiss(guarded), 42);
 ```
 
-`ManuallyDrop<T>` inhibits the compiler from inserting automatic drop calls, giving you precise control.
+A binding named `_reset` keeps the guard alive. Writing `let _ = DropGuard::new(...);` would immediately drop it. Cleanup runs during unwinding, but process exit and abort can skip destructors. Never rely on a destructor running for memory safety.
 
 ## Key Points
 

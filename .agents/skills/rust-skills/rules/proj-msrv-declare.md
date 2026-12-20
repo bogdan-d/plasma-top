@@ -45,7 +45,7 @@ CI job pinning the MSRV toolchain (GitHub Actions example):
 
 ## Applications: Pin the Current Toolchain
 
-Applications normally control their deployment environment, so they should use current idiomatic syntax rather than carry old-compatibility constraints. Pin the toolchain in source and CI:
+The toolchain file selects the compiler. Cargo's `rust-version` declares the minimum supported compiler. PlasmaTop deliberately keeps these equal. On an upgrade, also check CI, the AUR build dependency, the installer diagnostic, the repository gate, and the documented requirements. Keep the edition unchanged unless the task includes an edition migration.
 
 ```toml
 # Cargo.toml
@@ -53,18 +53,18 @@ Applications normally control their deployment environment, so they should use c
 name = "my-app"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 ```
 
 ```toml
 # rust-toolchain.toml
 [toolchain]
-channel = "1.97.1"
+channel = "1.100.1"
 ```
 
 ```yaml
 # .github/workflows/ci.yml
-- uses: dtolnay/rust-toolchain@1.97.1
+- uses: dtolnay/rust-toolchain@1.100.1
 - run: cargo check
 ```
 
@@ -75,7 +75,7 @@ Do not make `cargo-msrv` a default application policy; use it when maintaining a
 - Pick the oldest stable toolchain your users are realistically running (check distro packages, embedded targets, corporate freeze windows).
 - Do not go lower than needed — a lower MSRV widens the set of eligible dependency versions and can force you onto older, buggier releases.
 - When you bump MSRV, treat it as a semver-minor change (for libraries) and document it in your changelog.
-- Run `cargo msrv` (the `cargo-msrv` tool) to find the actual floor automatically.
+- Test the declared floor in CI. A successful build on the development toolchain alone says little about older compilers.
 
 ## See Also
 

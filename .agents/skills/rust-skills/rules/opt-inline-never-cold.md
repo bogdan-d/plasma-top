@@ -111,39 +111,9 @@ fn read_config(path: &Path) -> Result<Config, MyError> {
 }
 ```
 
-## likely/unlikely Hints
+## Branch-level hints
 
-```rust
-// Nightly: std::hint likely/unlikely branch hints (still unstable as of Rust 1.97.1)
-// (std::hint::cold_path() is stable since 1.95 for marking the rare branch)
-#![feature(likely_unlikely)]
-use std::hint::{likely, unlikely};
-
-fn process(data: Option<&Data>) -> Result<Output, Error> {
-    if unlikely(data.is_none()) {
-        return cold_none_error();
-    }
-    
-    let data = data.unwrap();
-    
-    if likely(data.is_valid()) {
-        fast_process(data)
-    } else {
-        slow_validate_and_process(data)
-    }
-}
-
-// Stable alternative: structure code so hot path is "fall through"
-fn process(data: Option<&Data>) -> Result<Output, Error> {
-    let data = match data {
-        Some(d) => d,
-        None => return cold_none_error(),  // Early return = unlikely hint
-    };
-    
-    // Compiler assumes code after early returns is "hot"
-    fast_process(data)
-}
-```
+For an uncommon branch inside a hot function, use [`std::hint::cold_path()`](./opt-likely-hint.md) if profiling justifies it. An early return alone makes no promise about the generated layout.
 
 ## Pattern: Extract Cold Code
 

@@ -1,12 +1,6 @@
 ---
 name: rust-skills
-description: >
-  Comprehensive Rust coding guidelines with 265 rules across 26 categories.
-  Use when writing, reviewing, or refactoring Rust code. Covers ownership,
-  error handling, async patterns, concurrency, unsafe code, API design, memory
-  optimization, performance, numeric safety, conversions, serde, pattern
-  matching, macros, closures, observability, testing, and common anti-patterns.
-  Invoke with /rust-skills.
+description: Use when writing, reviewing, or refactoring Rust, or updating Cargo configuration, dependencies, and CI. Covers Rust 1.100.1, edition 2024, and compatibility with earlier project MSRVs.
 license: MIT
 metadata:
   author: leonardomso
@@ -21,19 +15,9 @@ metadata:
 
 # Rust Best Practices
 
-Comprehensive guide for writing high-quality, idiomatic, and highly optimized Rust code. Contains 265 rules across 26 categories, prioritized by impact to guide LLMs in code generation and refactoring. Current for Rust 1.97.1 (2024 edition).
+The 265 rules in 26 categories target stable Rust 1.100.1 and edition 2024. Check the project's `rust-toolchain.toml`, Cargo `rust-version`, and edition before adopting newer APIs. A library may support older compilers than the one used for development.
 
-## When to Apply
-
-Reference these guidelines when:
-- Writing new Rust functions, structs, or modules
-- Implementing error handling or async code
-- Writing concurrent, parallel, or `unsafe` code
-- Designing public APIs for libraries
-- Reviewing code for ownership/borrowing issues
-- Optimizing memory usage or reducing allocations
-- Tuning performance for hot paths
-- Refactoring existing Rust code
+In PlasmaTop, follow `AGENTS.md` and `docs/DEVELOPMENT.md`. Keep production Rust free of unsafe code, put unit tests in separate child modules, and review dependencies in `DEPENDENCIES.md`. Treat optional crates, parallel runtimes, and custom profiles in these examples as choices requiring project-specific justification.
 
 ## Rule Categories by Priority
 
@@ -102,7 +86,7 @@ Reference these guidelines when:
 
 ### 3. Memory Optimization (CRITICAL)
 
-- [`mem-with-capacity`](rules/mem-with-capacity.md) - Use `with_capacity()` when size is known
+- [`mem-with-capacity`](rules/mem-with-capacity.md) - Choose `Vec::from_fn` for indexed construction or `with_capacity` for incremental growth
 - [`mem-smallvec`](rules/mem-smallvec.md) - Use `SmallVec` for usually-small collections
 - [`mem-arrayvec`](rules/mem-arrayvec.md) - Use `ArrayVec<T, N>` for fixed-capacity collections that never heap-allocate
 - [`mem-box-large-variant`](rules/mem-box-large-variant.md) - Box large enum variants to reduce overall enum size
@@ -111,14 +95,14 @@ Reference these guidelines when:
 - [`mem-clone-from`](rules/mem-clone-from.md) - Use `clone_from()` to reuse allocations when repeatedly cloning
 - [`mem-reuse-collections`](rules/mem-reuse-collections.md) - Clear and reuse collections instead of creating new ones in loops
 - [`mem-avoid-format`](rules/mem-avoid-format.md) - Avoid `format!()` when string literals work
-- [`mem-write-over-format`](rules/mem-write-over-format.md) - Use `write!()` into existing buffers instead of `format!()` allocations
-- [`mem-arena-allocator`](rules/mem-arena-allocator.md) - Use arena allocators for batch allocations
+- [`mem-write-over-format`](rules/mem-write-over-format.md) - Use `write!` for composite output or `NumBuffer` for temporary decimal digits
+- [`mem-arena-allocator`](rules/mem-arena-allocator.md) - Distinguish allocator-aware `Box` and `Vec` from arena lifetimes
 - [`mem-zero-copy`](rules/mem-zero-copy.md) - Use zero-copy patterns with slices and `Bytes`
 - [`mem-compact-string`](rules/mem-compact-string.md) - Use compact string types for memory-constrained string storage
 - [`mem-smaller-integers`](rules/mem-smaller-integers.md) - Use appropriately-sized integers to reduce memory footprint
 - [`mem-assert-type-size`](rules/mem-assert-type-size.md) - Use static assertions to guard against accidental type size growth
 - [`mem-take-replace`](rules/mem-take-replace.md) - Use `mem::take` / `mem::replace` to move a value out of a `&mut` without cloning
-- [`mem-drop-order`](rules/mem-drop-order.md) - Know and control drop order: struct fields drop top-to-bottom, locals in reverse
+- [`mem-drop-order`](rules/mem-drop-order.md) - Control drop order and use `DropGuard` for scoped cleanup
 
 ### 4. Unsafe Code (CRITICAL)
 
@@ -184,7 +168,7 @@ Reference these guidelines when:
 - [`opt-inline-always-rare`](rules/opt-inline-always-rare.md) - Use `#[inline(always)]` sparingly—only for critical hot paths proven by profiling
 - [`opt-inline-never-cold`](rules/opt-inline-never-cold.md) - Use `#[inline(never)]` and `#[cold]` for error paths and rarely-executed code
 - [`opt-cold-unlikely`](rules/opt-cold-unlikely.md) - Mark unlikely code paths with `#[cold]` to help compiler optimization
-- [`opt-likely-hint`](rules/opt-likely-hint.md) - Use code structure to hint at likely branches; use intrinsics on nightly
+- [`opt-likely-hint`](rules/opt-likely-hint.md) - Use `std::hint::cold_path()` or `#[cold]` for measured rare paths
 - [`opt-lto-release`](rules/opt-lto-release.md) - Enable LTO in release builds
 - [`opt-codegen-units`](rules/opt-codegen-units.md) - Set `codegen-units = 1` for maximum optimization in release builds
 - [`opt-pgo-profile`](rules/opt-pgo-profile.md) - Use Profile-Guided Optimization (PGO) for maximum performance
@@ -209,7 +193,7 @@ Reference these guidelines when:
 - [`type-option-nullable`](rules/type-option-nullable.md) - Use `Option<T>` for values that might not exist
 - [`type-result-fallible`](rules/type-result-fallible.md) - Use `Result<T, E>` for operations that can fail
 - [`type-phantom-marker`](rules/type-phantom-marker.md) - Use `PhantomData` to express type relationships without runtime cost
-- [`type-never-diverge`](rules/type-never-diverge.md) - Use `!` (never type) for functions that never return
+- [`type-never-diverge`](rules/type-never-diverge.md) - Use `!` for diverging functions and impossible variants such as `Result<T, !>`
 - [`type-generic-bounds`](rules/type-generic-bounds.md) - Add trait bounds only where needed, prefer where clauses for readability
 - [`type-no-stringly`](rules/type-no-stringly.md) - Avoid stringly-typed APIs; use enums, newtypes, or validated types
 - [`type-repr-transparent`](rules/type-repr-transparent.md) - Use `#[repr(transparent)]` for newtypes in FFI contexts
@@ -305,7 +289,7 @@ Reference these guidelines when:
 
 ### 20. Testing (MEDIUM)
 
-- [`test-cfg-test-module`](rules/test-cfg-test-module.md) - Put unit tests in `#[cfg(test)] mod tests { }` within each module
+- [`test-cfg-test-module`](rules/test-cfg-test-module.md) - Use `#[cfg(test)] mod tests;` for unit tests in a separate child module
 - [`test-use-super`](rules/test-use-super.md) - Use `use super::*;` in test modules to access parent module items
 - [`test-integration-dir`](rules/test-integration-dir.md) - Put integration tests in the `tests/` directory
 - [`test-descriptive-names`](rules/test-descriptive-names.md) - Use descriptive test names that explain what is being tested
@@ -389,7 +373,7 @@ Reference these guidelines when:
 - [`lint-pedantic-selective`](rules/lint-pedantic-selective.md) - Enable clippy::pedantic selectively
 - [`lint-missing-docs`](rules/lint-missing-docs.md) - Warn on missing documentation for public items
 - [`lint-unsafe-doc`](rules/lint-unsafe-doc.md) - Require documentation for unsafe blocks
-- [`lint-cargo-metadata`](rules/lint-cargo-metadata.md) - Enable clippy::cargo for published crates
+- [`lint-cargo-metadata`](rules/lint-cargo-metadata.md) - Distinguish Cargo’s `unused_dependencies` lint from Clippy’s `cargo` group
 - [`lint-rustfmt-check`](rules/lint-rustfmt-check.md) - Run cargo fmt --check in CI
 - [`lint-workspace-lints`](rules/lint-workspace-lints.md) - Configure lints at workspace level for consistent enforcement
 - [`lint-cfg-check`](rules/lint-cfg-check.md) - Enable `unexpected_cfgs` and declare known cfgs to catch feature-gate typos
@@ -415,7 +399,9 @@ Reference these guidelines when:
 
 ---
 
-## Recommended Cargo.toml Settings
+## Example Cargo profiles
+
+Measure build time, runtime, and binary size before changing profiles. Use `panic = "abort"` only when skipping unwinding and destructor cleanup is acceptable.
 
 ```toml
 [profile.release]
@@ -444,10 +430,7 @@ opt-level = 3  # Optimize dependencies in dev
 
 This skill provides rule identifiers for quick reference. When generating or reviewing Rust code:
 
-1. **Check relevant category** based on task type
-2. **Apply rules** with matching prefix
-3. **Prioritize** CRITICAL > HIGH > MEDIUM > LOW
-4. **Read rule files** in `rules/` for detailed examples
+Read the linked rules for the task at hand. Prioritize correctness and the repository’s contracts over general tuning suggestions.
 
 ### Rule Application by Task
 
@@ -467,6 +450,7 @@ This skill provides rule identifiers for quick reference. When generating or rev
 | Logging / observability | `obs-`, `err-` |
 | Memory optimization | `mem-`, `own-`, `perf-` |
 | Performance tuning | `opt-`, `mem-`, `perf-` |
+| Toolchain or dependency upgrade | `proj-msrv-declare`, `proj-workspace-deps`, `lint-cargo-metadata`, `lint-workspace-lints`, `lint-rustfmt-check` |
 | Code review | `anti-`, `lint-` |
 
 ---

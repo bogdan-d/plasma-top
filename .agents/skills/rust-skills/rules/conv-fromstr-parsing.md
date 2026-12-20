@@ -68,6 +68,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Required and optional delimiters
+
+For a required pair, `strip_circumfix` (Rust 1.98) returns `None` if either delimiter is missing. For an optional affix, `trim_prefix` and `trim_suffix` (Rust 1.100) remove one occurrence and leave an unmatched input unchanged. Use `strip_prefix` or `strip_suffix` when the caller must distinguish a missing delimiter.
+
+```rust
+assert_eq!("[cpu]".strip_circumfix('[', ']'), Some("cpu"));
+assert_eq!("[cpu".strip_circumfix('[', ']'), None);
+assert_eq!("++5".trim_prefix('+'), "+5");
+assert_eq!("5".trim_suffix('%'), "5");
+```
+
 ## Notes
 
 - Use a concrete `Err` type, not `String`, so callers can pattern-match on parse failures.

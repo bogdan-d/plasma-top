@@ -1,150 +1,45 @@
 # type-never-diverge
 
-> Use `!` (never type) for functions that never return
+> Use `!` to express divergence or an impossible outcome.
 
-## Why It Matters
+## Control flow
 
-The never type `!` indicates a function will never return normally—it either loops forever, panics, or exits the process. This helps the compiler understand control flow and enables `!` to coerce to any type, making it useful in match arms and expressions.
-
-## Bad
+A function returning `!` cannot return normally. A diverging expression such as `return`, `break`, or `panic!()` can coerce to the type required at a coercion site. Reserve panics for broken invariants. Return a typed error for recoverable failures.
 
 ```rust
-// Return type doesn't indicate non-returning
-fn infinite_loop() {
-    loop {
-        process_events();
-    }
-    // Implicit () return type, but never returns
+fn fail(message: &str) -> ! {
+    panic!("{message}")
 }
 
-// Using Option when it always panics
-fn unreachable_code() -> Option<()> {
-    panic!("This should never be called");
-}
-```
-
-## Good
-
-```rust
-// ! indicates function never returns
-fn infinite_loop() -> ! {
-    loop {
-        process_events();
+fn require_first(bytes: &[u8]) -> u8 {
+    match bytes.first() {
+        Some(&byte) => byte,
+        None => fail("validated frame lost its header"),
     }
 }
 
-fn abort_with_error(msg: &str) -> ! {
-    eprintln!("Fatal error: {}", msg);
-    std::process::exit(1);
-}
-
-fn panic_handler() -> ! {
-    panic!("Unexpected state");
-}
+assert_eq!(require_first(&[7]), 7);
 ```
 
-## Coercion to Any Type
+## Impossible variants
+
+Rust 1.100 stabilized `!` in type arguments. For a generic interface that requires a `Result`, `Result<T, !>` rules out failure and `Result<!, E>` rules out success. Prefer returning `T` directly when the interface is yours and the operation always succeeds.
 
 ```rust
-// ! coerces to any type
-fn get_value(opt: Option<i32>) -> i32 {
-    match opt {
-        Some(v) => v,
-        None => panic!("No value"),  // panic! returns !, coerces to i32
-    }
+fn unwrap_infallible<T>(result: Result<T, !>) -> T {
+    let Ok(value) = result;
+    value
 }
 
-// Useful in Result handling
-fn must_get_config() -> Config {
-    match load_config() {
-        Ok(c) => c,
-        Err(e) => {
-            log_error(&e);
-            std::process::exit(1)  // Returns !, coerces to Config
-        }
-    }
-}
+let value: Result<u32, std::convert::Infallible> = Ok(42);
+assert_eq!(unwrap_infallible(value), 42);
 ```
 
-## Standard Library Examples
+On Rust 1.100 and later, `std::convert::Infallible` is an alias for `!`. Separate trait implementations for `fn() -> !` and `fn() -> Infallible` now overlap. Use `Infallible` when supporting a compiler older than 1.100 in a generic type.
 
-```rust
-// std::process::exit
-pub fn exit(code: i32) -> !
+## Inference during upgrades
 
-// panic! macro
-// Expands to an expression of type !
-
-// std::hint::unreachable_unchecked
-pub unsafe fn unreachable_unchecked() -> !
-
-// loop {} with no break
-fn forever() -> ! {
-    loop {}
-}
-```
-
-## In Match Expressions
-
-```rust
-enum State {
-    Running,
-    Stopped,
-    Error,
-}
-
-fn get_status(state: &State) -> &str {
-    match state {
-        State::Running => "running",
-        State::Stopped => "stopped",
-        State::Error => unreachable!(),  // ! coerces to &str
-    }
-}
-
-// With Result
-fn process(r: Result<Data, Error>) -> Data {
-    match r {
-        Ok(d) => d,
-        Err(e) => panic!("Unexpected error: {}", e),  // ! coerces to Data
-    }
-}
-```
-
-## Diverging Closures
-
-```rust
-// Closures that never return
-let handler: fn() -> ! = || {
-    panic!("Handler called");
-};
-
-// In thread spawn
-std::thread::spawn(|| -> ! {
-    loop {
-        process_work();
-    }
-});
-```
-
-## Stability Notes
-
-`fn f() -> !` (never type as a return type) has been **stable since Rust 1.41** — no feature gate needed.
-
-Using `!` as an *arbitrary type argument* (e.g. `Result<(), !>`) still requires the nightly feature gate:
-
-```rust
-// Nightly only — using ! as a type argument
-#![feature(never_type)]
-
-type NeverResult = Result<(), !>;  // Can never be Err
-```
-
-On stable Rust, use `std::convert::Infallible` as the conventional substitute:
-
-```rust
-// Stable: Infallible is the standard stand-in for !
-type StableNeverResult = Result<(), std::convert::Infallible>;
-```
+Never-type fallback now uses `!` on every edition. If a generic call followed by `?` relied on an implicit unit result, make the success type explicit with `let () = operation()?;` or `operation::<()>()?;`. Check the intended return type before changing an ambiguous call.
 
 ## See Also
 

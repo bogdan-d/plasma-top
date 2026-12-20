@@ -12,10 +12,14 @@ Without centralized lint configuration, each crate develops its own standards (o
 # crate-a/Cargo.toml - strict
 [lints.clippy]
 unwrap_used = "deny"
+```
 
+```toml
 # crate-b/Cargo.toml - lenient
 # No lint config
+```
 
+```toml
 # crate-c/Cargo.toml - different
 [lints.clippy]
 unwrap_used = "warn"
@@ -46,12 +50,10 @@ cognitive_complexity = "warn"
 
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "deny"
+```
 
-# crate-a/Cargo.toml
-[lints]
-workspace = true
-
-# crate-b/Cargo.toml
+```toml
+# In each member Cargo.toml
 [lints]
 workspace = true
 ```
@@ -106,26 +108,26 @@ todo = "warn"
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "deny"
 private_intra_doc_links = "warn"
+unused_footnote_definition = "warn"
+invalid_markdown_table = "warn"
 ```
 
-## Per-Crate Overrides
+## Member inheritance
+
+A member using `[lints]` with `workspace = true` cannot also define local lint tables in that manifest. Put shared settings in the root. If a member genuinely needs an independent policy, give it a complete local configuration and check that required safety and CI lints still apply.
+
+Cargo 1.100 also supports `[workspace.lints.cargo]`. Keep Cargo's manifest checks separate from the Rust, rustdoc, and Clippy groups.
 
 ```toml
-# crate-with-binary/Cargo.toml
+# Workspace root
+[workspace.lints.cargo]
+unused_dependencies = "warn"
+```
+
+```toml
+# Member
 [lints]
 workspace = true
-
-# Binary entry point can use unwrap
-[lints.clippy]
-unwrap_used = "allow"
-
-# test-utils/Cargo.toml
-[lints]
-workspace = true
-
-# Test utilities can print
-[lints.clippy]
-print_stdout = "allow"
 ```
 
 ## CI Integration
@@ -136,13 +138,13 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.97.1
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: clippy
       
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       
       - name: Rustdoc
         run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps

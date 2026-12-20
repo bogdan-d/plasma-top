@@ -25,9 +25,9 @@ edition = "2024"
 name = "my-awesome-crate"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 
-# Required for crates.io
+# Publishing metadata
 description = "A fast, ergonomic HTTP client for Rust"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/username/my-awesome-crate"
@@ -42,7 +42,6 @@ homepage = "https://my-awesome-crate.dev"
 
 # Optional but helpful
 include = ["src/**/*", "Cargo.toml", "LICENSE*", "README.md"]
-exclude = ["tests/fixtures/*", ".github/*"]
 
 [badges]
 maintenance = { status = "actively-developed" }
@@ -69,7 +68,7 @@ maintenance = { status = "actively-developed" }
 | `readme` | Path to README | `README.md` |
 | `keywords` | Search terms (max 5) | `["http", "async"]` |
 | `categories` | crates.io categories | `["network-programming"]` |
-| `rust-version` | MSRV | `"1.97.1"` |
+| `rust-version` | MSRV | `"1.100.1"` |
 
 ## Keywords Best Practices
 
@@ -77,8 +76,8 @@ maintenance = { status = "actively-developed" }
 # Good: specific, searchable terms
 keywords = ["json", "serialization", "serde", "parsing"]
 
-# Bad: too generic or redundant
-keywords = ["rust", "library", "awesome", "fast", "best"]
+# Too generic to help readers find this crate
+# keywords = ["rust", "library", "awesome", "fast", "best"]
 ```
 
 ## Categories
@@ -95,23 +94,13 @@ categories = [
 
 ## License Patterns
 
-```toml
-# Single license
-license = "MIT"
-
-# Dual license (common in Rust ecosystem)
-license = "MIT OR Apache-2.0"
-
-# Custom license file
-license-file = "LICENSE"
-```
+Set `license` to an SPDX expression such as `"MIT"` or `"MIT OR Apache-2.0"`. For a custom license, set `license-file = "LICENSE"` instead.
 
 ## Include/Exclude
 
-Control what gets published:
+Choose one packaging strategy under `[package]`. Use `include` to list the files to publish.
 
 ```toml
-# Explicit include (whitelist)
 include = [
     "src/**/*",
     "Cargo.toml",
@@ -119,8 +108,11 @@ include = [
     "README.md",
     "CHANGELOG.md",
 ]
+```
 
-# Or exclude (blacklist)
+Alternatively, use `exclude` to omit selected paths.
+
+```toml
 exclude = [
     "tests/fixtures/large-file.bin",
     ".github/*",
