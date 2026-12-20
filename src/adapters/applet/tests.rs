@@ -74,7 +74,6 @@ fn client_runtime() -> tokio::runtime::Runtime {
 
 async fn client(bus: &PrivateBus) -> Connection {
     zbus::connection::Builder::address(bus.address.as_str())
-        .expect("bus address")
         .build()
         .await
         .expect("client connection")
@@ -104,7 +103,7 @@ async fn name_owner(connection: &Connection) -> Option<String> {
 }
 
 fn invalid_args(result: zbus::Result<()>) -> bool {
-    matches!(result, Err(zbus::Error::MethodError(name, _, _)) if name.as_str() == "org.freedesktop.DBus.Error.InvalidArgs")
+    matches!(result, Err(zbus::Error::FDO(error)) if matches!(*error, fdo::Error::InvalidArgs(_)))
 }
 
 #[test]
@@ -203,21 +202,17 @@ fn properties_hold_published_values_and_announce_page_with_page_count() {
         let rule = MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .interface("org.freedesktop.DBus.Properties")
-            .expect("interface")
             .member("PropertiesChanged")
-            .expect("member")
             .path(OBJECT_PATH)
-            .expect("path")
-            .build();
+            .build()
+            .expect("properties signal match rule");
         let mut signals = MessageStream::for_match_rule(rule, &connection, None)
             .await
             .expect("signal subscription");
 
         let properties = PropertiesProxy::builder(&connection)
             .destination(BUS_NAME)
-            .expect("destination")
             .path(OBJECT_PATH)
-            .expect("path")
             .build()
             .await
             .expect("properties proxy");
@@ -244,11 +239,8 @@ fn properties_hold_published_values_and_announce_page_with_page_count() {
         .expect("signal deadline")
         .expect("signal")
         .expect("signal message");
-        let (interface, changed, _): (
-            String,
-            HashMap<String, zbus::zvariant::OwnedValue>,
-            Vec<String>,
-        ) = signal.body().deserialize().expect("PropertiesChanged body");
+        let (interface, changed, _): (String, HashMap<String, zbus::OwnedVariant>, Vec<String>) =
+            signal.body().deserialize().expect("PropertiesChanged body");
         assert_eq!(interface, INTERFACE);
         assert_eq!(u32::try_from(&changed["Page"]).expect("page"), 1);
         assert_eq!(u32::try_from(&changed["PageCount"]).expect("count"), 3);

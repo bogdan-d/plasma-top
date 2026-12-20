@@ -65,6 +65,10 @@ impl FileWatcher {
     pub(crate) fn new(targets: Vec<WatchTarget>) -> io::Result<Self> {
         let inotify =
             Inotify::init(InitFlags::IN_CLOEXEC | InitFlags::IN_NONBLOCK).map_err(nix_error)?;
+        #[expect(
+            deprecated,
+            reason = "AsyncFd::register requires unsafe. InotifyFd owns the same open descriptor for the entire registration."
+        )]
         let fd = AsyncFd::new(InotifyFd(inotify))?;
         let mut watcher = Self {
             fd,

@@ -12,8 +12,7 @@ use zbus::fdo::{self, DBusProxy, RequestNameFlags, RequestNameReply};
 use zbus::message::Header;
 use zbus::names::{BusName, InterfaceName, UniqueName};
 use zbus::object_server::SignalEmitter;
-use zbus::zvariant::Value;
-use zbus::{Connection, interface};
+use zbus::{Connection, Variant, interface};
 
 use crate::domain::applet::{
     AppletEvent, AppletGeometry, AppletRequest, ClientId, InstanceId, PageStep, PublicationSink,
@@ -280,7 +279,6 @@ async fn acquire(
     let bus = |error: zbus::Error| Acquire::Bus(error.to_string());
     let connection = match address {
         Some(address) => zbus::connection::Builder::address(address)
-            .map_err(bus)?
             .build()
             .await
             .map_err(bus)?,
@@ -307,7 +305,7 @@ async fn acquire(
         .await
         .map_err(bus)?;
     match connection
-        .request_name_with_flags(BUS_NAME, RequestNameFlags::DoNotQueue.into())
+        .request_name_with_flags(BUS_NAME, RequestNameFlags::DO_NOT_QUEUE)
         .await
     {
         Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => Ok(Acquired {
@@ -364,18 +362,18 @@ async fn emit_changes(connection: Connection, shared: Arc<Shared>) {
     };
     loop {
         shared.changed.notified().await;
-        let mut changed: HashMap<&str, Value<'_>> = HashMap::new();
+        let mut changed: HashMap<&str, Variant<'_>> = HashMap::new();
         {
             let mut published = shared.published();
             if std::mem::take(&mut published.dirty_panel) {
-                changed.insert("PanelHtml", Value::from(published.panel.clone()));
+                changed.insert("PanelHtml", Variant::from(published.panel.clone()));
             }
             if std::mem::take(&mut published.dirty_tooltip) {
-                changed.insert("TooltipHtml", Value::from(published.tooltip.clone()));
+                changed.insert("TooltipHtml", Variant::from(published.tooltip.clone()));
             }
             if std::mem::take(&mut published.dirty_selection) {
-                changed.insert("Page", Value::from(published.page));
-                changed.insert("PageCount", Value::from(published.page_count));
+                changed.insert("Page", Variant::from(published.page));
+                changed.insert("PageCount", Variant::from(published.page_count));
             }
         }
         if changed.is_empty() {

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::future::poll_fn;
+use std::num::NonZeroUsize;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,8 +12,9 @@ use tokio::task::{JoinHandle, JoinSet};
 use zbus::export::futures_core::Stream;
 use zbus::fdo::{ObjectManagerProxy, PropertiesProxy};
 use zbus::names::InterfaceName;
-use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
-use zbus::{Connection, MatchRule, MessageStream, Proxy};
+use zbus::{
+    Connection, MatchRule, MessageStream, ObjectPath, OwnedObjectPath, OwnedVariant, Proxy, Variant,
+};
 
 use crate::domain::boundary::{
     BoundaryError, BusKind, DbusFacade, DbusOutput, DbusRequest, NotificationError,
@@ -486,8 +488,8 @@ async fn execute_system_inner(
         }
         DbusRequest::UpowerDeviceProperties { object_path } => {
             let proxy = PropertiesProxy::builder(connection)
-                .destination(UPOWER_NAME)?
-                .path(object_path.as_str())?
+                .destination(UPOWER_NAME)
+                .path(object_path.as_str())
                 .build()
                 .await?;
             let properties = proxy
@@ -499,8 +501,8 @@ async fn execute_system_inner(
         }
         DbusRequest::UdisksManagedObjects => {
             let proxy = ObjectManagerProxy::builder(connection)
-                .destination(UDISKS_NAME)?
-                .path(UDISKS_PATH)?
+                .destination(UDISKS_NAME)
+                .path(UDISKS_PATH)
                 .build()
                 .await?;
             let objects = proxy.get_managed_objects().await?;
@@ -532,14 +534,14 @@ async fn execute_system_inner(
                 kind.interface(),
             )
             .await?;
-            let options = HashMap::<&str, Value<'_>>::new();
+            let options = HashMap::<&str, Variant<'_>>::new();
             proxy.call::<_, _, ()>("SmartUpdate", &(options,)).await?;
             Ok(DbusOutput::UdisksSmartUpdated)
         }
         DbusRequest::UdisksSmartProperty { object_path, kind } => {
             let proxy = PropertiesProxy::builder(connection)
-                .destination(UDISKS_NAME)?
-                .path(object_path.as_str())?
+                .destination(UDISKS_NAME)
+                .path(object_path.as_str())
                 .build()
                 .await?;
             let interface = InterfaceName::try_from(kind.interface())?;
@@ -559,7 +561,7 @@ async fn execute_system_inner(
     }
 }
 
-fn upower_properties(mut values: HashMap<String, OwnedValue>) -> UpowerDeviceProperties {
+fn upower_properties(mut values: HashMap<String, OwnedVariant>) -> UpowerDeviceProperties {
     UpowerDeviceProperties {
         percentage: values
             .remove("Percentage")
@@ -597,8 +599,8 @@ async fn send_notification(
         )
         .await?;
         let actions: Vec<&str> = Vec::new();
-        let mut hints = HashMap::<&str, Value<'_>>::new();
-        hints.insert("urgency", Value::from(2_u8));
+        let mut hints = HashMap::<&str, Variant<'_>>::new();
+        hints.insert("urgency", Variant::from(2_u8));
         let _: u32 = proxy
             .call(
                 "Notify",
@@ -652,27 +654,29 @@ fn spawn_system_signals(connection: Connection, events: IoEventSink) -> JoinHand
 async fn monitor_system_signals(connection: &Connection, events: &IoEventSink) -> zbus::Result<()> {
     let upower_rule = MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
-        .sender(UPOWER_NAME)?
-        .interface(UPOWER_IFACE)?
-        .build();
+        .sender(UPOWER_NAME)
+        .interface(UPOWER_IFACE)
+        .build()?;
     let properties_rule = MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
-        .sender(UPOWER_NAME)?
-        .interface("org.freedesktop.DBus.Properties")?
-        .member("PropertiesChanged")?
-        .path_namespace(UPOWER_PATH)?
-        .build();
+        .sender(UPOWER_NAME)
+        .interface("org.freedesktop.DBus.Properties")
+        .member("PropertiesChanged")
+        .path_namespace(UPOWER_PATH)
+        .build()?;
     let sleep_rule = MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
-        .sender("org.freedesktop.login1")?
-        .interface("org.freedesktop.login1.Manager")?
-        .member("PrepareForSleep")?
-        .path("/org/freedesktop/login1")?
-        .build();
-    let mut upower = MessageStream::for_match_rule(upower_rule, connection, Some(1)).await?;
+        .sender("org.freedesktop.login1")
+        .interface("org.freedesktop.login1.Manager")
+        .member("PrepareForSleep")
+        .path("/org/freedesktop/login1")
+        .build()?;
+    let mut upower =
+        MessageStream::for_match_rule(upower_rule, connection, Some(NonZeroUsize::MIN)).await?;
     let mut properties =
-        MessageStream::for_match_rule(properties_rule, connection, Some(1)).await?;
-    let mut sleep = MessageStream::for_match_rule(sleep_rule, connection, Some(1)).await?;
+        MessageStream::for_match_rule(properties_rule, connection, Some(NonZeroUsize::MIN)).await?;
+    let mut sleep =
+        MessageStream::for_match_rule(sleep_rule, connection, Some(NonZeroUsize::MIN)).await?;
     events.upower_changed();
     loop {
         match next_signal(&mut upower, &mut properties, &mut sleep).await {
