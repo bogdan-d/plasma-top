@@ -621,25 +621,23 @@ impl RuntimeState {
     fn publish_tooltip(&mut self, reason: PublishReason, roots: &FilesystemRoots) {
         let (index, selected) = self.selected_page();
         let html = if selected == PageId::Graphs {
-            self.rendered_graph
+            let graph = self
+                .rendered_graph
                 .as_ref()
-                .filter(|(page, generation, _)| {
-                    *page == selected && *generation == self.render_generation
-                })
-                .map(|(_, _, html)| html.clone())
-                .or_else(|| {
-                    if reason == PublishReason::TooltipActivated {
-                        self.rendered_graph
-                            .as_ref()
-                            .filter(|(page, _, _)| *page == selected)
-                            .map(|(_, _, html)| html.clone())
-                    } else {
-                        None
-                    }
-                })
-                .or_else(|| Some(self.pending_page(index)))
+                .filter(|(page, _, _)| *page == selected);
+            match graph {
+                // New readings can arrive just before the display deadline. Keep the visible graph until its replacement is ready.
+                Some((_, _, html)) if self.tooltip_html.as_ref() == Some(html) => return,
+                Some((_, generation, html))
+                    if *generation == self.render_generation
+                        || reason == PublishReason::TooltipActivated =>
+                {
+                    html.clone()
+                }
+                _ => self.pending_page(index),
+            }
         } else {
-            Some(render_page_cached(
+            render_page_cached(
                 &self.cfg,
                 &self.hw,
                 &self.readings,
@@ -648,11 +646,9 @@ impl RuntimeState {
                 index,
                 &self.command_cache,
                 &roots.proc_root,
-            ))
+            )
         };
-        if let Some(html) = html
-            && self.tooltip_html.as_ref() != Some(&html)
-        {
+        if self.tooltip_html.as_ref() != Some(&html) {
             self.sink.tooltip(&html);
             self.tooltip_html = Some(html);
         }

@@ -102,6 +102,44 @@ fn take_ticket(tickets: &mut Vec<JobTicket>, kind: JobKind) -> JobTicket {
 }
 
 #[test]
+fn display_deadline_keeps_visible_graph_until_replacement_is_ready() {
+    let (root, _, mut state, mut scheduler, _) = graph_fixture("graph-display-deadline");
+    let sink = RecordingSink::default();
+    state.sink = Box::new(sink.clone());
+    let mut publish = |state: &mut RuntimeState, id, reason| {
+        let _ = state.publish(
+            crate::scheduler::PublicationId(id),
+            reason,
+            None,
+            0,
+            false,
+            true,
+            &mut scheduler,
+            &FilesystemRoots::default(),
+            ClockSnapshot::default(),
+            ClockSnapshot::default(),
+        );
+    };
+
+    state.rendered_graph = Some((PageId::Graphs, 1, String::from("first graph")));
+    publish(&mut state, 1, PublishReason::TooltipRefresh);
+    state.render_generation = 2;
+    publish(&mut state, 2, PublishReason::DisplayDeadline);
+    assert!(state.selected_graph_needs_render());
+    state.rendered_graph = Some((PageId::Graphs, 2, String::from("next graph")));
+    publish(&mut state, 3, PublishReason::TooltipRefresh);
+
+    assert_eq!(
+        sink.frames(),
+        [
+            Frame::Tooltip(String::from("first graph")),
+            Frame::Tooltip(String::from("next graph")),
+        ]
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn retained_activation_graph_stays_visible_until_fresh_render_publishes() {
     let (root, paths, mut state, mut scheduler, mut tickets) =
         graph_fixture("graph-activation-coalescing");
