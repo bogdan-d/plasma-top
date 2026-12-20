@@ -4,7 +4,7 @@ Rust is the sole runtime implementation.
 
 ## Requirements
 
-- Rust 1.98.1 with Cargo, rustfmt, and Clippy
+- Rust 1.100.1 with Cargo, rustfmt, and Clippy
 - Python 3 for optional Qt/QML verification; PyQt6 and Qt SVG support for screenshot tools
 - `dbus-daemon` for the D-Bus tests and isolated applet verification, which run on private buses; `dbus-monitor` and `dbus-send` for the applet smoke
 - `kpackagetool6` and `plasmawindowed` (Plasma 6.8 or newer) for isolated applet verification

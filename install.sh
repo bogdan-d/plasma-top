@@ -125,7 +125,7 @@ remove_temp_tree() {
     [[ -n "$path" ]] || return 0
     name="$(basename -- "$path")"
     if [[ "$(canonical_path "$(dirname -- "$path")")" != "$(canonical_path "$parent")" ||
-    "$name" != "$prefix"* ]]; then
+        "$name" != "$prefix"* ]]; then
         echo "[error] refusing unsafe temporary cleanup: $path" >&2
         return 1
     fi
@@ -191,9 +191,9 @@ if [[ "$MODE" == user ]]; then
     DATA_HOME="$(canonical_path "$DATA_HOME")"
     [[ "$DATA_HOME" != / && "$DATA_HOME" != "$HOME" &&
         "$DATA_HOME" != /usr && "$DATA_HOME" != /usr/* ]] || {
-        echo "[error] refusing unsafe XDG_DATA_HOME: $DATA_HOME" >&2
-        exit 2
-    }
+            echo "[error] refusing unsafe XDG_DATA_HOME: $DATA_HOME" >&2
+            exit 2
+        }
     LIBDIR="$DATA_HOME/plasma-top"
     BINDIR="$HOME/.local/bin"
     LAUNCHER="$BINDIR/plasma-top"
@@ -248,7 +248,7 @@ else
     BINARY="$REPO_DIR/target/release/plasma-top"
     if [[ "$DRY_RUN" == false ]]; then
         command -v cargo >/dev/null || {
-            echo "[error] cargo not found — Rust 1.98.1 is required." >&2
+            echo "[error] cargo not found — Rust 1.100.1 is required." >&2
             exit 1
         }
         CARGO_TARGET_DIR="$REPO_DIR/target" \
@@ -308,7 +308,7 @@ if [[ "$MODE" == user ]]; then
             fi
         done
     fi
-    cp -r "$REPO_DIR/style" "$REPO_DIR/lang" "$REPO_DIR/config" "$STAGE/"
+    cp -R "$REPO_DIR/style" "$REPO_DIR/lang" "$REPO_DIR/config" "$STAGE/"
     install -m755 "$BINARY" "$STAGE/plasma-top"
     printf 'user-local-v1\n' >"$STAGE/.plasma-top-install"
     "$STAGE/plasma-top" list-items >/dev/null
