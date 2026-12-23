@@ -516,7 +516,8 @@ impl<C: CommandRunner, D: DbusFacade> WorkerState<C, D> {
                 DisplaySnapshot::default(),
             );
         };
-        let sockets = (page.id == PageId::Connections.as_id())
+        let is_connections = page.id == PageId::Connections.as_id();
+        let sockets = is_connections
             .then(|| listening_sockets(&roots.proc_root))
             .flatten();
         if sockets.as_ref().is_some_and(|sockets| {
@@ -535,7 +536,9 @@ impl<C: CommandRunner, D: DbusFacade> WorkerState<C, D> {
             &mut self.command_cache,
             &mut capture_clock,
         );
-        self.command_cache.record_connections_sockets(sockets);
+        if is_connections {
+            self.command_cache.record_connections_sockets(sockets);
+        }
         *rendered_page = None;
         (
             match attempt {

@@ -193,3 +193,67 @@ fn amd_codec_replacement_does_not_repeat_invalidated_history() {
     );
     std::fs::remove_dir_all(root).expect("fixture cleanup");
 }
+
+#[test]
+fn connections_reuse_survives_other_command_pages_until_sockets_change() {
+    let root =
+        std::env::temp_dir().join(format!("plasma-connections-worker-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("net")).expect("fixture root");
+    let listen = |inode: u32| {
+        std::fs::write(
+            root.join("net/tcp"),
+            format!("header\n0: 0100007F:1F90 00000000:0000 0A 0:0 0:0 0 1000 0 {inode} 1\n"),
+        )
+        .expect("socket table");
+    };
+    let roots = FilesystemRoots {
+        proc_root: root.clone(),
+        ..FilesystemRoots::default()
+    };
+    let ss = super::super::super::super::executable_lookup()
+        .resolve("ss")
+        .expect("iproute2 provides ss")
+        .to_path_buf();
+    let mut runner = FakeCommandRunner::new();
+    for _ in 0..2 {
+        runner.enqueue(
+            &ss,
+            ["-4tlnp"],
+            crate::domain::boundary::CommandOutput {
+                program: ss.clone(),
+                args: vec![std::ffi::OsString::from("-4tlnp")],
+                status: crate::domain::boundary::CommandStatus::Exit(0),
+                stdout: b"LISTEN 0 1 127.0.0.1:8080 0.0.0.0:* -\n".to_vec(),
+                stderr: Vec::new(),
+                truncation: Default::default(),
+            },
+        );
+    }
+    let mut worker = WorkerState::new(OwnerId::Page, runner, FakeDbus::new());
+    let clock = ProductionClock::default();
+    let pages = crate::page_commands::build_pages(&["connections", "fastfetch"].map(String::from));
+    let mut visit = |page: PageId| {
+        let mut input = input(JobKind::PageCommand, &HardwareInventory::default());
+        input.ticket.job = JobId::with_source(
+            OwnerId::Page,
+            JobKind::PageCommand,
+            SourceIdentity::Page(page),
+        );
+        input.active = pages.clone();
+        let _ = worker.execute(input, &roots, &clock);
+        worker
+            .commands
+            .call_trace()
+            .iter()
+            .filter(|call| call.program == ss)
+            .count()
+    };
+
+    listen(41);
+    assert_eq!(visit(PageId::Connections), 1);
+    visit(PageId::Fastfetch);
+    assert_eq!(visit(PageId::Connections), 1);
+    listen(42);
+    assert_eq!(visit(PageId::Connections), 2);
+    let _ = std::fs::remove_dir_all(root);
+}
