@@ -328,7 +328,7 @@ start_daemon() {
     daemon_pid=$!
     for _ in $(seq 1 100); do
         if [[ -n "$(name_owner)" ]] &&
-            dbus-send --session --print-reply=literal --dest="$bus_name" "$object_path" org.freedesktop.DBus.Properties.Get "string:$interface" string:PanelHtml 2>/dev/null | grep -q .; then
+            [[ -n "$(dbus-send --session --print-reply=literal --dest="$bus_name" "$object_path" org.freedesktop.DBus.Properties.Get "string:$interface" string:PanelHtml 2>/dev/null)" ]]; then
             return 0
         fi
         kill -0 "$daemon_pid" 2>/dev/null || break
@@ -463,7 +463,7 @@ check_alive
 (($(calls_of StepPage '^ +int32 1$') >= 1)) || fail "no StepPage(int32 1) reached the daemon"
 (($(calls_of Present '^ +uint64 [1-9][0-9]*$') == 1)) || fail "expected exactly one Present before the restart"
 (($(calls_of SetGeometry '^ +double 300$') >= 1)) || fail "no SetGeometry(ddbd) reached the daemon"
-grep -A4 'member=SetGeometry' "$test_root/calls.log" | grep -Eq '^ +boolean false$' || fail "SetGeometry lacks its boolean argument"
+grep -Eq '^ +boolean false$' < <(grep -A4 'member=SetGeometry' "$test_root/calls.log") || fail "SetGeometry lacks its boolean argument"
 
 # A daemon restart while presented: the presented widget presents again and keeps showing text throughout.
 stop "$daemon_pid"
