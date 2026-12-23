@@ -180,11 +180,6 @@ pub(crate) fn render_page_with_clock(
     capture_clock: &mut impl FnMut() -> Duration,
 ) -> String {
     let index = index % active.len().max(1);
-    if index == 0 {
-        let main = PanelFormatter::new(cfg, hw).format_tooltip(readings, css);
-        let pager = pager_html(0, cfg.display.tooltip_width.max(0) as usize, active.len());
-        return insert_before_tooltip_close(main, &pager);
-    }
     let page = active[index];
     let header = title_html(&page);
     let formatter = PageFormatter::new(cfg, hw);
@@ -220,7 +215,10 @@ pub(crate) fn render_page_with_clock(
             );
             formatter.format_page(&inner, css, &header, "")
         }
-        PageSource::Full => PanelFormatter::new(cfg, hw).format_tooltip(readings, css),
+        PageSource::Full => insert_before_tooltip_close(
+            PanelFormatter::new(cfg, hw).format_tooltip(readings, css),
+            &pager(cfg.display.tooltip_width.max(0) as usize),
+        ),
     }
 }
 
@@ -236,11 +234,6 @@ fn render_page_cached(
     proc_root: &Path,
 ) -> String {
     let index = index % active.len().max(1);
-    if index == 0 {
-        let main = PanelFormatter::new(cfg, hw).format_tooltip(readings, css);
-        let pager = pager_html(0, cfg.display.tooltip_width.max(0) as usize, active.len());
-        return insert_before_tooltip_close(main, &pager);
-    }
     let page = active[index];
     let header = title_html(&page);
     let formatter = PageFormatter::new(cfg, hw);
@@ -270,7 +263,10 @@ fn render_page_cached(
             );
             formatter.format_page(&inner, css, &header, "")
         }
-        PageSource::Full => PanelFormatter::new(cfg, hw).format_tooltip(readings, css),
+        PageSource::Full => insert_before_tooltip_close(
+            PanelFormatter::new(cfg, hw).format_tooltip(readings, css),
+            &pager(cfg.display.tooltip_width.max(0) as usize),
+        ),
     }
 }
 

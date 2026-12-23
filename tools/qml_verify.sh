@@ -220,11 +220,11 @@ PY
 '
     if [[ "$graphs_config_smoke" == true ]]; then
         edit='
-                root.moveChart(4, -1)
-                root.moveChart(3, -1)
-                root.moveChart(2, -1)
-                root.moveChart(1, -1)
-                root.removeChart(2)
+                chartOrder.move(4, -1)
+                chartOrder.move(3, -1)
+                chartOrder.move(2, -1)
+                chartOrder.move(1, -1)
+                chartOrder.remove(2)
                 historyField.text = "120"
 '
     elif [[ "$tooltip_config_smoke" == true ]]; then
@@ -236,29 +236,33 @@ PY
     else
         edit='
                 pollField.text = "2.5"
+                pageEditor.move(1, -1)
+                pageEditor.remove(1)
+                pageEditor.add("connections")
 '
     fi
+    # Edits below call the page directly, so also check that a user could reach every control.
     append_qml "$test_root/package/contents/ui/config/$page_name" '
-    Timer {
-        id: testSaveTimer
-        interval: 100
-        running: true
     function testRightEdge(item) {
         var edge = item.width > 0 ? item.mapToItem(root, item.width, 0).x : 0
         for (var child of item.children)
             if (child.visible) edge = Math.max(edge, testRightEdge(child))
         return edge
     }
+    Timer {
+        id: testSaveTimer
+        interval: 100
+        running: true
         repeat: true
         onTriggered: {
             if (root.loaded && !root.busy) {
                 testSaveTimer.stop()
+                var overflow = Math.round(testRightEdge(root.contentItem) - root.width)
+                console.warn("[plasma-top-verify] settings width=" + Math.round(root.width) + " overflow=" + overflow)
 '"$edit"'
                 root.save()
             }
         }
-                var overflow = Math.round(testRightEdge(root.contentItem) - root.width)
-                console.warn("[plasma-top-verify] settings width=" + Math.round(root.width) + " overflow=" + overflow)
     }
 '
 fi
@@ -416,12 +420,14 @@ calls_of() {
 if [[ "$settings_smoke" == true ]]; then
     sleep 3
     check_alive
+    grep -Eq 'settings width=[0-9]+ overflow=(0|-[0-9]+)' "$test_root/qml.log" || fail "settings controls extend past the window"
     if [[ "$config_smoke" == true ]]; then
         grep -Eq $'\tplasma-top\tconfig show$' "$PLASMA_TOP_QML_TRACE" || fail "Daemon settings page did not request user config"
         [[ -s "$XDG_CONFIG_HOME/plasma-top/config.toml" ]] || fail "Daemon settings page did not initialize user config"
         grep -Eq $'\tplasma-top\tconfig apply 2\.5 ' "$PLASMA_TOP_QML_TRACE" || fail "Daemon settings page did not submit edited values"
-    grep -Eq 'settings width=[0-9]+ overflow=(0|-[0-9]+)' "$test_root/qml.log" || fail "settings controls extend past the window"
         grep -Eq '^poll_interval[[:space:]]*=[[:space:]]*2\.5' "$XDG_CONFIG_HOME/plasma-top/config.toml" || fail "Daemon settings page did not save the edited interval"
+        # Shipped order is main, graphs, processes; removing the pinned main page must do nothing.
+        [[ "$("$binary" config show | cut -f3)" == "graphs,main,processes,connections" ]] || fail "Daemon settings page did not save the edited page order"
         echo "QML config smoke passed: user config initialized and edited through the Daemon page"
     fi
     if [[ "$tooltip_config_smoke" == true ]]; then

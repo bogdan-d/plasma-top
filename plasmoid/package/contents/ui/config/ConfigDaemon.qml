@@ -18,12 +18,16 @@ LibConfig.FormKCM {
 	property int execNonce: 0
 	property string commandInFlight: ""
 	property string actionInFlight: ""
-	property string pageFlags: "00000"
+	property var pageOrder: []
 	property string notificationFlags: "00000000000"
-	readonly property var pageLabels: [
-		i18n("Graphs"), i18n("Top processes"), i18n("CPU cores"),
-		i18n("Connections"), i18n("System information")
-	]
+	readonly property var pageLabels: ({
+		main: i18n("Main stats"),
+		graphs: i18n("Graphs"),
+		processes: i18n("Top processes"),
+		cpu_cores: i18n("CPU cores"),
+		connections: i18n("Connections"),
+		fastfetch: i18n("System information")
+	})
 	readonly property var notificationLabels: [
 		i18n("Disk usage"), i18n("SMART health"), i18n("CPU temperature"),
 		i18n("Disk temperature"), i18n("NVIDIA temperature"),
@@ -59,7 +63,7 @@ LibConfig.FormKCM {
 			return
 		}
 		statusText = i18n("Saving daemon settings…")
-		execute("apply", "apply " + poll + " " + history + " " + pageFlags + " " + notificationFlags)
+		execute("apply", "apply " + poll + " " + history + " " + pageOrder.join(",") + " " + notificationFlags)
 	}
 
 	Plasma5Support.DataSource {
@@ -83,13 +87,14 @@ LibConfig.FormKCM {
 				return
 			}
 			var fields = data["stdout"].trim().split("\t")
-			if (fields.length !== 4 || !/^[01]{5}$/.test(fields[2]) || !/^[01]{11}$/.test(fields[3])) {
+			var pages = (fields[2] || "").split(",")
+			if (fields.length !== 4 || !pages.every(function(page) { return page in root.pageLabels }) || !/^[01]{11}$/.test(fields[3])) {
 				root.statusText = i18n("The daemon returned an invalid settings response.")
 				return
 			}
 			pollField.text = fields[0]
 			historyField.text = fields[1]
-			root.pageFlags = fields[2]
+			root.pageOrder = pages
 			root.notificationFlags = fields[3]
 			root.loaded = true
 			root.statusText = root.saved
@@ -105,9 +110,8 @@ LibConfig.FormKCM {
 	LibConfig.Heading {
 		text: i18n("Display")
 	}
-	QQC2.Label {
+	LibConfig.WrappedLabel {
 		text: i18n("Daemon settings are shared by all PlasmaTop widgets.")
-		wrapMode: Text.WordWrap
 	}
 	QQC2.TextField {
 		id: pollField
@@ -129,22 +133,22 @@ LibConfig.FormKCM {
 	LibConfig.Heading {
 		text: i18n("Tooltip pages")
 	}
-	ColumnLayout {
-		Kirigami.FormData.label: i18n("Enabled pages:")
-		Repeater {
-			model: root.pageLabels.length
-			delegate: QQC2.CheckBox {
-				required property int index
-				text: root.pageLabels[index]
-				enabled: root.loaded && !root.busy
-				checked: root.pageFlags.charAt(index) === "1"
-				onClicked: root.pageFlags = root.replaceFlag(root.pageFlags, index, checked)
-			}
-		}
+	LibConfig.WrappedLabel {
+		text: i18n("Scrolling over the widget turns the pages in this order. The first page is the one shown when the daemon starts. Main stats can be moved but not removed.")
 	}
-	QQC2.Label {
-		text: i18n("Existing page order is kept. Newly enabled pages are added at the end.")
-		wrapMode: Text.WordWrap
+	OrderEditor {
+		id: pageEditor
+		Layout.fillWidth: true
+		enabled: root.loaded && !root.busy
+		order: root.pageOrder
+		available: Object.keys(root.pageLabels)
+		pinned: ["main"]
+		labelFor: function(page) { return root.pageLabels[page] || page }
+		pickerName: i18n("Page to add")
+		onEdited: (order) => {
+			root.pageOrder = order
+			root.statusText = i18n("Unsaved changes.")
+		}
 	}
 
 	LibConfig.Heading {
@@ -176,15 +180,13 @@ LibConfig.FormKCM {
 			onClicked: root.load()
 		}
 	}
-	QQC2.Label {
+	LibConfig.WrappedLabel {
 		text: root.statusText
 		textFormat: Text.PlainText
-		wrapMode: Text.WordWrap
 		Accessible.role: Accessible.StaticText
 	}
-	QQC2.Label {
+	LibConfig.WrappedLabel {
 		text: i18n("Other daemon settings remain available in config.toml. Machine-specific overrides may take precedence.")
-		wrapMode: Text.WordWrap
 	}
 
 	Component.onCompleted: load()

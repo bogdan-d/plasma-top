@@ -48,6 +48,16 @@ fn build_pages_keeps_full_and_skips_unknown_ids() {
 }
 
 #[test]
+fn build_pages_places_main_where_the_order_names_it() {
+    let pages = build_pages(&["graphs", "main", "processes"].map(String::from));
+
+    assert_eq!(
+        pages.iter().map(|page| page.id).collect::<Vec<_>>(),
+        ["graphs", "full", "processes"]
+    );
+}
+
+#[test]
 fn registry_matches_python_page_metadata() {
     let pages = build_pages(
         &[

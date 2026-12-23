@@ -96,10 +96,16 @@ impl RuntimeState {
         next != current
     }
 
-    /// Installs a new page registry, clamping the selection below its count.
+    /// Installs a new page registry, keeping the selected page or clamping the selection when that page is gone.
     pub(super) fn replace_pages(&mut self, pages: Vec<Page>) {
+        let (index, _) = self.selected_page();
+        let selected = self.active[index].id;
         self.active = pages;
-        self.page_index = self.page_index.min(self.active.len().saturating_sub(1));
+        self.page_index = self
+            .active
+            .iter()
+            .position(|page| page.id == selected)
+            .unwrap_or_else(|| index.min(self.active.len().saturating_sub(1)));
     }
 
     /// Announces the selection when the page or the page count differs from the last announcement.

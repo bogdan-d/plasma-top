@@ -45,14 +45,14 @@ fn parses_widget_config_commands() {
             "apply",
             "2.5",
             "3",
-            "10100",
+            "graphs,main",
             "01000000000",
         ]),
         Ok(Cli {
             command: Command::ConfigUi(ConfigUiCommand::Apply {
                 poll: "2.5".to_owned(),
                 history: "3".to_owned(),
-                pages: "10100".to_owned(),
+                pages: "graphs,main".to_owned(),
                 notifications: "01000000000".to_owned(),
             }),
         })

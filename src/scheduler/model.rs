@@ -105,7 +105,7 @@ pub(crate) enum PageId {
 impl PageId {
     pub(crate) fn from_id(value: &str) -> Self {
         match value {
-            "full" => Self::Main,
+            "full" | "main" => Self::Main,
             "processes" => Self::Processes,
             "cpu_cores" => Self::CpuCores,
             "connections" => Self::Connections,

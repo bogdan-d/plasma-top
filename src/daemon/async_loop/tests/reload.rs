@@ -1,15 +1,33 @@
 use super::*;
 
 #[test]
-fn presented_page_reorder_reconciles_graph_demand_and_publication() {
-    let (root, paths) = test_paths("reload-page-reorder");
+fn page_reorder_keeps_the_selected_page_and_removal_clamps() {
+    let (root, paths) = test_paths("reload-page-follow");
+    let pages =
+        |order: &[&str]| build_pages(&order.iter().copied().map(String::from).collect::<Vec<_>>());
+    let mut state = test_state(
+        &paths,
+        Config::default(),
+        HardwareInventory::default(),
+        pages(&["graphs", "processes"]),
+    );
+    state.page_index = 1;
+
+    state.replace_pages(pages(&["graphs", "main", "processes"]));
+    assert_eq!(state.selected_page(), (0, PageId::Graphs));
+    state.replace_pages(pages(&["processes", "main", "graphs"]));
+    assert_eq!(state.selected_page(), (2, PageId::Graphs));
+    state.replace_pages(pages(&["processes"]));
+    assert_eq!(state.selected_page(), (1, PageId::Processes));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn removing_the_presented_page_reconciles_graph_demand_and_publication() {
+    let (root, paths) = test_paths("reload-page-removal");
     fs::create_dir_all(&root).expect("test root");
     let config_path = root.join("config.toml");
-    fs::write(
-        &config_path,
-        "[pages]\norder = [\"processes\", \"graphs\"]\n",
-    )
-    .expect("replacement config");
+    fs::write(&config_path, "[pages]\norder = [\"graphs\"]\n").expect("replacement config");
 
     let mut cfg = Config::default();
     cfg.pages.order = vec![String::from("graphs"), String::from("processes")];
@@ -60,7 +78,7 @@ fn presented_page_reorder_reconciles_graph_demand_and_publication() {
     )
     .expect("reload config");
 
-    assert_eq!(state.selected_page(), (2, PageId::Graphs));
+    assert_eq!(state.selected_page(), (1, PageId::Graphs));
     assert!(actions.iter().any(|action| {
         matches!(action, SchedulerAction::StartJob { ticket } if ticket.job.kind == JobKind::PageRender)
     }));

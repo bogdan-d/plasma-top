@@ -92,9 +92,8 @@ items = ["uptime", "load_avg"]
 
 
 # ── Pages ─────────────────────────────────────────────────────────────────────
-# Tooltip deep-dive pages reached by scrolling the widget; the full stats view is
-# always first and is not listed here. Available: processes, cpu_cores,
-# connections, fastfetch, graphs. order = [] leaves just the full view, no pager.
+# Tooltip pages in scroll order; the first is shown when the daemon starts. Available: main, processes, cpu_cores, connections, fastfetch, graphs.
+# "main" is the full stats view. It is always present: leave it out to keep it first. order = [] leaves just the main view, no pager.
 
 [pages]
 order = ["graphs", "processes"]

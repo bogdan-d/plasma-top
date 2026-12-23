@@ -15,11 +15,13 @@ use crate::config::{
     assets::{shipped_config, xdg_dir},
 };
 use crate::error::{Error, Result};
+use crate::page_commands::MAIN_PAGE_ORDER_ID;
 
 mod graphs;
 mod tooltip;
 
-const PAGES: [&str; 5] = [
+const PAGES: [&str; 6] = [
+    MAIN_PAGE_ORDER_ID,
     "graphs",
     "processes",
     "cpu_cores",
@@ -131,9 +133,7 @@ fn show(path: &Path) -> Result<String> {
     let text = fs::read_to_string(path)?;
     let settings: UiSections = toml::from_str(&text)
         .map_err(|error| Error::Runtime(format!("invalid user config: {error}")))?;
-    let pages = flags(&PAGES, |name| {
-        settings.pages.order.iter().any(|page| page == name)
-    });
+    let pages = effective_order(&settings.pages.order).join(",");
     let notifications = flags(&NOTIFICATIONS, |name| {
         notification(&settings.notifications, name)
     });
@@ -142,6 +142,34 @@ fn show(path: &Path) -> Result<String> {
         settings.display.poll_interval.as_secs_f64(),
         settings.display.history_interval.as_secs_f64(),
     ))
+}
+
+/// Returns the known pages in wheel order, with the main page first unless it is placed explicitly.
+fn effective_order(order: &[String]) -> Vec<&str> {
+    let mut pages = Vec::new();
+    for name in order.iter().map(String::as_str) {
+        if PAGES.contains(&name) && !pages.contains(&name) {
+            pages.push(name);
+        }
+    }
+    if !pages.contains(&MAIN_PAGE_ORDER_ID) {
+        pages.insert(0, MAIN_PAGE_ORDER_ID);
+    }
+    pages
+}
+
+fn parse_pages(text: &str) -> Result<Vec<&str>> {
+    let pages = text.split(',').collect::<Vec<_>>();
+    let unique = pages
+        .iter()
+        .enumerate()
+        .all(|(index, page)| PAGES.contains(page) && !pages[..index].contains(page));
+    if !unique || !pages.contains(&MAIN_PAGE_ORDER_ID) {
+        return Err(Error::Runtime(
+            "tooltip pages must be unique, available, and include main".to_owned(),
+        ));
+    }
+    Ok(pages)
 }
 
 fn flags<const N: usize>(names: &[&str; N], enabled: impl Fn(&str) -> bool) -> String {
@@ -197,7 +225,7 @@ fn parse_flags<const N: usize>(text: &str) -> Result<[bool; N]> {
 fn apply(path: &Path, poll: &str, history: &str, pages: &str, notifications: &str) -> Result<()> {
     let poll = parse_interval(poll)?;
     let history = parse_interval(history)?;
-    let pages = parse_flags::<5>(pages)?;
+    let pages = parse_pages(pages)?;
     let notifications = parse_flags::<11>(notifications)?;
     let lock_path = path.with_extension("lock");
     let lock = OpenOptions::new()
@@ -210,23 +238,16 @@ fn apply(path: &Path, poll: &str, history: &str, pages: &str, notifications: &st
     let text = fs::read_to_string(path)?;
     let current: UiSections = toml::from_str(&text)
         .map_err(|error| Error::Runtime(format!("invalid user config: {error}")))?;
-    let current_pages = flags(&PAGES, |name| {
-        current.pages.order.iter().any(|page| page == name)
-    });
     let current_notifications = flags(&NOTIFICATIONS, |name| {
         notification(&current.notifications, name)
     });
-    let desired_pages: String = pages
-        .iter()
-        .map(|enabled| if *enabled { '1' } else { '0' })
-        .collect();
     let desired_notifications: String = notifications
         .iter()
         .map(|enabled| if *enabled { '1' } else { '0' })
         .collect();
     if current.display.poll_interval.as_secs_f64() == poll
         && current.display.history_interval.as_secs_f64() == history
-        && current_pages == desired_pages
+        && effective_order(&current.pages.order) == pages
         && current_notifications == desired_notifications
     {
         return Ok(());
@@ -241,27 +262,16 @@ fn apply(path: &Path, poll: &str, history: &str, pages: &str, notifications: &st
         &mut doc["display"]["history_interval"],
         Value::from(history),
     );
-    let mut ordered = current
-        .pages
-        .order
-        .into_iter()
-        .filter(|name| {
-            PAGES
-                .iter()
-                .position(|page| page == name)
-                .is_none_or(|index| pages[index])
-        })
-        .collect::<Vec<_>>();
-    for (index, name) in PAGES.iter().enumerate() {
-        if pages[index] && !ordered.iter().any(|existing| existing == name) {
-            ordered.push((*name).to_owned());
-        }
+    // An unchanged order leaves the user's array alone, with its comments and repeated pages.
+    if effective_order(&current.pages.order) != pages {
+        // Page names from a newer version are kept, after the pages this version can order.
+        let unknown = current.pages.order.iter().map(String::as_str);
+        let page_array = pages
+            .into_iter()
+            .chain(unknown.filter(|name| !PAGES.contains(name)))
+            .collect::<Array>();
+        replace_value(&mut doc["pages"]["order"], Value::from(page_array));
     }
-    let mut page_array = Array::new();
-    for name in ordered {
-        page_array.push(name);
-    }
-    replace_value(&mut doc["pages"]["order"], Value::from(page_array));
     for (index, name) in NOTIFICATIONS.iter().enumerate() {
         replace_value(
             &mut doc["notifications"][*name],

@@ -61,7 +61,7 @@ pub enum ConfigUiCommand {
         poll: String,
         /// History interval in seconds.
         history: String,
-        /// Five page enable flags in the page order shown by the UI.
+        /// Comma-separated tooltip pages in wheel order, including `main`.
         pages: String,
         /// Eleven notification enable flags in the UI order.
         notifications: String,
@@ -425,7 +425,7 @@ pub(crate) fn subcommand_help(command: &str) -> &'static str {
             "usage: plasma-top list-items [-h]\n\noptions:\n  -h, --help  show this help message and exit"
         }
         "config" => {
-            "usage: plasma-top config {init,show,apply POLL HISTORY PAGES NOTIFICATIONS,tooltip {show,apply JSON},graphs {show,apply JSON}}\n\ninit copies the shipped config if needed; show prints tab-separated values; apply saves the daemon settings; tooltip edits the main tooltip layout; graphs edits its charts and history length"
+            "usage: plasma-top config {init,show,apply POLL HISTORY PAGES NOTIFICATIONS,tooltip {show,apply JSON},graphs {show,apply JSON}}\n\ninit copies the shipped config if needed; show prints tab-separated values; apply saves the daemon settings, with PAGES as a comma-separated order that includes main; tooltip edits the main tooltip layout; graphs edits its charts and history length"
         }
         "click" => {
             "usage: plasma-top click [-h]\n\noptions:\n  -h, --help  show this help message and exit"

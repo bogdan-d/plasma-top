@@ -20,7 +20,6 @@ LibConfig.FormKCM {
 	property string actionInFlight: ""
 	property var order: []
 	property var available: []
-	readonly property var addable: available.filter(function(chart) { return order.indexOf(chart) === -1 })
 	property string statusText: i18n("Loading Graphs settings…")
 
 	function chartLabel(chart) {
@@ -38,32 +37,6 @@ LibConfig.FormKCM {
 
 	function shellQuote(value) {
 		return "'" + value.split("'").join("'\"'\"'") + "'"
-	}
-
-	function moveChart(index, offset) {
-		var target = index + offset
-		if (target < 0 || target >= order.length)
-			return
-		var next = order.slice()
-		var chart = next[index]
-		next[index] = next[target]
-		next[target] = chart
-		order = next
-		statusText = i18n("Unsaved changes.")
-	}
-
-	function removeChart(index) {
-		var next = order.slice()
-		next.splice(index, 1)
-		order = next
-		statusText = i18n("Unsaved changes.")
-	}
-
-	function addChart(chart) {
-		if (available.indexOf(chart) === -1 || order.indexOf(chart) !== -1)
-			return
-		order = order.concat([chart])
-		statusText = i18n("Unsaved changes.")
 	}
 
 	function execute(action, args) {
@@ -140,55 +113,18 @@ LibConfig.FormKCM {
 	}
 	LibConfig.WrappedLabel {
 		text: i18n("Choose which charts appear and move them into display order. GPU, NPU, and network charts appear only when their sources are available. The temperature chart shows CPU and GPU sensors together where supported.")
-		wrapMode: Text.WordWrap
 	}
-	ColumnLayout {
+	OrderEditor {
+		id: chartOrder
 		Layout.fillWidth: true
-		Repeater {
-			model: root.order.length
-			delegate: RowLayout {
-				id: chartRow
-				required property int index
-				readonly property string chart: root.order[index]
-				Layout.fillWidth: true
-				QQC2.Label {
-					text: root.chartLabel(chartRow.chart)
-					Layout.fillWidth: true
-					elide: Text.ElideRight
-				}
-				QQC2.Button {
-					text: i18n("Up")
-					Accessible.name: i18n("Move %1 up", root.chartLabel(chartRow.chart))
-					enabled: root.loaded && !root.busy && chartRow.index > 0
-					onClicked: root.moveChart(chartRow.index, -1)
-				}
-				QQC2.Button {
-					text: i18n("Down")
-					Accessible.name: i18n("Move %1 down", root.chartLabel(chartRow.chart))
-					enabled: root.loaded && !root.busy && chartRow.index < root.order.length - 1
-					onClicked: root.moveChart(chartRow.index, 1)
-				}
-				QQC2.Button {
-					text: i18n("Remove")
-					Accessible.name: i18n("Remove %1", root.chartLabel(chartRow.chart))
-					enabled: root.loaded && !root.busy
-					onClicked: root.removeChart(chartRow.index)
-				}
-			}
-		}
-		RowLayout {
-			QQC2.ComboBox {
-				id: chartPicker
-				Layout.fillWidth: true
-				model: root.addable.map(function(chart) { return root.chartLabel(chart) })
-				enabled: root.loaded && !root.busy && root.addable.length > 0
-				Accessible.name: i18n("Chart to add")
-			}
-			QQC2.Button {
-				text: i18n("Add")
-				enabled: root.loaded && !root.busy && chartPicker.currentIndex >= 0 && root.addable.length > 0
-				onClicked: root.addChart(root.addable[chartPicker.currentIndex])
-			}
+		enabled: root.loaded && !root.busy
+		order: root.order
+		available: root.available
+		labelFor: root.chartLabel
+		pickerName: i18n("Chart to add")
+		onEdited: (order) => {
+			root.order = order
+			root.statusText = i18n("Unsaved changes.")
 		}
 	}
 
@@ -218,12 +154,10 @@ LibConfig.FormKCM {
 	LibConfig.WrappedLabel {
 		text: root.statusText
 		textFormat: Text.PlainText
-		wrapMode: Text.WordWrap
 		Accessible.role: Accessible.StaticText
 	}
 	LibConfig.WrappedLabel {
 		text: i18n("The history interval is shared with sparklines and is set on the Daemon page. Chart colors and height use the built-in style.")
-		wrapMode: Text.WordWrap
 	}
 
 	Component.onCompleted: load()

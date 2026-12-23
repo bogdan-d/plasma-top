@@ -52,7 +52,7 @@ impl Default for DisplayConfig {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct PagesConfig {
-    /// Deep-dive pages in wheel order; this lists what follows page 0.
+    /// Tooltip pages in wheel order; `main` places the main stats page, which otherwise comes first.
     pub order: Vec<String>,
     /// Samples the graphs page's history charts keep.
     pub graph_history_length: i32,

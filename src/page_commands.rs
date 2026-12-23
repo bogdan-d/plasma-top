@@ -98,7 +98,7 @@ impl Page {
 /// Where a page's body comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageSource {
-    /// Page 0, the main stats tooltip.
+    /// The main stats tooltip.
     Full,
     /// A page rendered from command output.
     Command(PageCommandSpec),
@@ -294,7 +294,10 @@ impl PageCommandCache {
     }
 }
 
-/// Page 0: the main stats tooltip.
+/// Name of the main stats page in `pages.order`.
+pub(crate) const MAIN_PAGE_ORDER_ID: &str = "main";
+
+/// The main stats tooltip.
 pub const FULL_PAGE: Page = Page {
     id: "full",
     label: "Full stats",
@@ -363,15 +366,23 @@ const REGISTRY: &[Page] = &[
     GRAPHS_PAGE,
 ];
 
-/// Returns the selectable page list: page 0 plus the configured deep-dive pages.
+/// Returns the selectable pages in wheel order.
+///
+/// The main page is always present: an order that does not place it with `main` starts with it.
 #[must_use]
 pub fn build_pages(page_ids: &[String]) -> Vec<Page> {
-    let mut pages = Vec::with_capacity(page_ids.len() + 1);
-    pages.push(FULL_PAGE);
-    for page_id in page_ids {
-        if let Some(page) = REGISTRY.iter().copied().find(|page| page.id == page_id) {
-            pages.push(page);
-        }
+    let mut pages = page_ids
+        .iter()
+        .filter_map(|page_id| {
+            if page_id == MAIN_PAGE_ORDER_ID {
+                Some(FULL_PAGE)
+            } else {
+                REGISTRY.iter().copied().find(|page| page.id == page_id)
+            }
+        })
+        .collect::<Vec<_>>();
+    if !pages.contains(&FULL_PAGE) {
+        pages.insert(0, FULL_PAGE);
     }
     pages
 }
