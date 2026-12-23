@@ -51,7 +51,7 @@ fn check(
         discover_local_hardware_attempt(&roots.sys_root, &roots.proc_root, &new_cfg, cpu_count);
     let mut hw = state.hw.clone();
     discovery.merge_into(&mut hw);
-    if new_cfg == state.cfg && hw == state.hw {
+    if new_cfg == *state.cfg && hw == state.hw {
         return Ok(false);
     }
     let hardware_changed = hw != state.hw;
@@ -68,7 +68,7 @@ fn check(
             ));
         }
     }
-    state.cfg = new_cfg;
+    state.cfg = Arc::new(new_cfg);
     state.hw = hw;
     state.config_generation = state.config_generation.next();
     state.rendered_graph = None;

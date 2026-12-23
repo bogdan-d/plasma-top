@@ -1,5 +1,14 @@
 use super::*;
 
+/// Whether a job of this kind can change the inventory in [`apply_inventory_completion`].
+pub(in crate::daemon::async_loop) fn updates_inventory(kind: crate::scheduler::JobKind) -> bool {
+    use crate::scheduler::JobKind as Kind;
+    matches!(
+        kind,
+        Kind::NetworkIdentity | Kind::MountInventory | Kind::HardwareDiscovery
+    )
+}
+
 pub(super) fn apply_inventory_completion(
     completion: &JobCompletion,
     hw: &mut HardwareInventory,

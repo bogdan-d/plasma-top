@@ -301,7 +301,7 @@ fn progressive_slow_discovery_dispatches_during_first_paint_window() {
     };
     let input = JobInput {
         ticket,
-        cfg: Config::default(),
+        cfg: Arc::new(Config::default()),
         hw: HardwareInventory::default(),
         readings: DisplaySnapshot::default(),
         active: build_pages(&[]),

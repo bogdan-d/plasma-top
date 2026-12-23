@@ -5,35 +5,27 @@ impl Scheduler {
         if self.lifecycle != Lifecycle::Running || self.awaiting_resume_inventory.is_some() {
             return;
         }
-        let demanded = self.current_demand();
-        let source_samples = self
+        let candidates = self
             .jobs
             .iter()
-            .map(|(id, runtime)| (id.clone(), runtime.has_sample))
-            .collect::<BTreeMap<_, _>>();
-        let candidates =
-            self.jobs
-                .iter()
-                .filter(|(id, runtime)| {
-                    demanded.contains(*id)
-                        && runtime.pending_since.is_some()
-                        && runtime.in_flight.is_none()
-                        && runtime
-                            .retry_due
-                            .is_none_or(|deadline| deadline <= self.now)
-                        && (runtime.spec.timing != TimingClass::History
-                            || runtime.spec.history_source.as_ref().is_none_or(|source| {
-                                source_samples.get(source).copied() == Some(true)
-                            }))
-                })
-                .map(|(id, runtime)| {
-                    (
-                        self.first_paint_issued || !runtime.spec.startup_panel,
-                        runtime.pending_since.unwrap_or(self.now),
-                        id.clone(),
-                    )
-                })
-                .collect::<BTreeSet<_>>();
+            .filter(|(id, runtime)| {
+                runtime.pending_since.is_some()
+                    && self.is_demanded(id)
+                    && runtime.in_flight.is_none()
+                    && runtime
+                        .retry_due
+                        .is_none_or(|deadline| deadline <= self.now)
+                    && (runtime.spec.timing != TimingClass::History
+                        || self.history_source_ready(runtime))
+            })
+            .map(|(id, runtime)| {
+                (
+                    self.first_paint_issued || !runtime.spec.startup_panel,
+                    runtime.pending_since.unwrap_or(self.now),
+                    id.clone(),
+                )
+            })
+            .collect::<BTreeSet<_>>();
 
         for (_, _, id) in candidates {
             if self.in_flight_owners.contains_key(&id.owner) {

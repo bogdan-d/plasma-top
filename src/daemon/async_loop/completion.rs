@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, VecDeque};
+use std::sync::Arc;
 
 use crate::adapters::ProductionClock;
 use crate::domain::boundary::{ClockSnapshot, FilesystemRoots};
@@ -8,7 +9,7 @@ use crate::scheduler::{
     SchedulerAction, SchedulerEvent, SchedulerTime, TimingClass, Transition,
 };
 
-use super::state::RuntimeState;
+use super::state::{RuntimeState, updates_inventory};
 use super::worker::{DispatchValidity, OwnerCompletion, OwnerMessage, RescanInput};
 use super::{
     critical_failure, deadline_aware_first_paint, enqueue, now, queue_owner_message,
@@ -56,7 +57,8 @@ pub(super) fn handle_completion(
                 };
                 profile.resolve_attempt(completion.ticket.run_id, disposition);
             }
-            let jobs_before_inventory = if current {
+            let jobs_before_inventory = if current && updates_inventory(completion.ticket.job.kind)
+            {
                 state
                     .scheduler_config()
                     .jobs
@@ -267,7 +269,7 @@ pub(super) fn handle_completion(
                         OwnerId::Discovery,
                         OwnerMessage::Rescan(Box::new(RescanInput {
                             kind: crate::scheduler::RescanKind::VolatileInventoryAndRoute,
-                            cfg: state.cfg.clone(),
+                            cfg: Arc::clone(&state.cfg),
                             hw: state.hw.clone(),
                             config_generation: state.config_generation,
                             inventory_generation: state.inventory_generation,

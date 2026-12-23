@@ -28,7 +28,7 @@ fn input(kind: JobKind, hw: &HardwareInventory) -> JobInput {
             inventory_generation: InventoryGeneration(1),
             history_deadline: None,
         },
-        cfg,
+        cfg: Arc::new(cfg),
         hw: hw.clone(),
         readings: DisplaySnapshot::default(),
         active: Vec::new(),

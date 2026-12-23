@@ -63,7 +63,7 @@ pub(crate) struct TestOwnerBlock {
 #[derive(Clone)]
 pub(super) struct JobInput {
     pub(super) ticket: JobTicket,
-    pub(super) cfg: Config,
+    pub(super) cfg: Arc<Config>,
     pub(super) hw: HardwareInventory,
     pub(super) readings: DisplaySnapshot,
     pub(super) active: Vec<Page>,
@@ -79,7 +79,7 @@ pub(super) struct JobInput {
 #[derive(Clone)]
 pub(super) struct RescanInput {
     pub(super) kind: RescanKind,
-    pub(super) cfg: Config,
+    pub(super) cfg: Arc<Config>,
     pub(super) hw: HardwareInventory,
     pub(super) config_generation: ConfigGeneration,
     pub(super) inventory_generation: InventoryGeneration,

@@ -38,7 +38,7 @@ pub(super) fn drain_actions(
                     }
                     let input = JobInput {
                         ticket: ticket.clone(),
-                        cfg: state.cfg.clone(),
+                        cfg: Arc::clone(&state.cfg),
                         hw: state.hw.clone(),
                         readings: state.readings.clone(),
                         active: state.active.clone(),
@@ -171,7 +171,7 @@ pub(super) fn drain_actions(
                         OwnerId::Discovery,
                         OwnerMessage::Rescan(Box::new(RescanInput {
                             kind,
-                            cfg: state.cfg.clone(),
+                            cfg: Arc::clone(&state.cfg),
                             hw: state.hw.clone(),
                             config_generation: state.config_generation,
                             inventory_generation: state.inventory_generation,

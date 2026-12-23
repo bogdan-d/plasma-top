@@ -327,6 +327,16 @@ pub(crate) struct DemandPlan {
 }
 
 impl DemandPlan {
+    pub(crate) fn demands(&self, presented: bool, selected_page: &PageId, job: &JobId) -> bool {
+        self.hidden.contains(job)
+            || (presented
+                && (self.main_tooltip.contains(job)
+                    || self
+                        .pages
+                        .get(selected_page)
+                        .is_some_and(|page| page.contains(job))))
+    }
+
     pub(crate) fn demanded(&self, presented: bool, selected_page: &PageId) -> BTreeSet<JobId> {
         let mut demanded = self.hidden.clone();
         if presented {

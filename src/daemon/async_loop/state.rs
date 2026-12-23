@@ -28,12 +28,13 @@ use super::super::{DaemonPaths, clock_unix, log_boot_ready, mtime, read_css, ren
 use super::applet::Leases;
 #[path = "state/merge.rs"]
 mod merge;
+pub(super) use merge::updates_inventory;
 use merge::{apply_inventory_completion, apply_owner_readings};
 
 use super::worker::{GpuHistoryPoint, GpuHistoryValue, JobCompletion};
 
 pub(super) struct RuntimeState {
-    pub(super) cfg: Config,
+    pub(super) cfg: Arc<Config>,
     pub(super) hw: HardwareInventory,
     pub(super) active: Vec<Page>,
     pub(super) page_index: usize,
@@ -61,9 +62,9 @@ pub(super) struct RuntimeState {
     pub(super) tooltip_html: Option<String>,
     pub(super) rendered_graph: Option<(PageId, u64, String)>,
     pub(super) graph_render_requested: Option<(RunId, u64)>,
-    pub(super) first_paint_published: bool,
     /// A published tick owes the graphs page one render, released once that tick's history points are in.
     pub(super) graph_refresh_due: bool,
+    pub(super) first_paint_published: bool,
     pub(super) resolved_mounts: Vec<String>,
     pub(super) boot_pending: BTreeSet<&'static str>,
     pub(super) last_committed: BTreeMap<OwnerId, RunId>,
@@ -117,7 +118,7 @@ impl RuntimeState {
             geometry,
             sink,
             service_error: None,
-            cfg,
+            cfg: Arc::new(cfg),
             hw,
             active,
             readings: DisplaySnapshot::default(),
@@ -135,8 +136,8 @@ impl RuntimeState {
             tooltip_html: None,
             rendered_graph: None,
             graph_render_requested: None,
-            first_paint_published: false,
             graph_refresh_due: false,
+            first_paint_published: false,
             resolved_mounts: vec![String::from("/")],
             boot_pending: BTreeSet::from([
                 "battery_sys",
@@ -574,7 +575,7 @@ impl RuntimeState {
             let width = PanelFormatter::new(&self.cfg, &self.hw).canonical_width(&self.readings);
             let previous_width = self.cfg.display.tooltip_width;
             apply_canonical_width(
-                &mut self.cfg,
+                Arc::make_mut(&mut self.cfg),
                 i32::try_from(width).unwrap_or(i32::MAX),
                 self.geometry.and_then(|geometry| geometry.tooltip_adv),
             );

@@ -332,9 +332,8 @@ impl Scheduler {
         if self.lifecycle != Lifecycle::Running || self.awaiting_resume_inventory.is_some() {
             return None;
         }
-        let demanded = self.current_demand();
         let job_deadlines = self.jobs.iter().filter_map(|(id, runtime)| {
-            demanded.contains(id).then_some(
+            self.is_demanded(id).then_some(
                 runtime
                     .retry_due
                     .into_iter()
@@ -359,12 +358,12 @@ impl Scheduler {
                 .get(&ticket.job)
                 .is_some_and(|runtime| runtime.in_flight.as_ref() == Some(ticket))
     }
+
     pub(crate) fn history_in_flight(&self) -> bool {
         self.jobs.values().any(|runtime| {
             runtime.spec.timing == TimingClass::History && runtime.in_flight.is_some()
         })
     }
-
 
     fn is_cancelling_ticket(&self, ticket: &JobTicket) -> bool {
         self.cancelling.get(&ticket.run_id) == Some(ticket)
@@ -374,6 +373,7 @@ impl Scheduler {
     pub(crate) fn has_sample(&self, job: &JobId) -> bool {
         self.jobs.get(job).is_some_and(|runtime| runtime.has_sample)
     }
+
     #[cfg(test)]
     pub(crate) fn in_flight_ticket(&self, kind: super::model::JobKind) -> Option<JobTicket> {
         self.jobs
@@ -381,7 +381,6 @@ impl Scheduler {
             .filter_map(|runtime| runtime.in_flight.clone())
             .find(|ticket| ticket.job.kind == kind)
     }
-
 
     #[cfg(test)]
     pub(crate) fn notifications_armed(&self) -> bool {
@@ -512,14 +511,23 @@ impl Scheduler {
             }
         }
 
-        let demanded = self.current_demand();
-        let source_samples = self
+        let ready_histories = self
             .jobs
             .iter()
-            .map(|(id, runtime)| (id.clone(), runtime.has_sample))
-            .collect::<BTreeMap<_, _>>();
+            .filter(|(_, runtime)| {
+                runtime.spec.timing == TimingClass::History
+                    && runtime
+                        .nominal_due
+                        .is_some_and(|deadline| deadline <= self.now)
+                    && self.history_source_ready(runtime)
+            })
+            .map(|(id, _)| id.clone())
+            .collect::<BTreeSet<_>>();
         for (id, runtime) in &mut self.jobs {
-            if !demanded.contains(id) {
+            if !self
+                .demand
+                .demands(self.effective_presented, &self.selected_page, id)
+            {
                 continue;
             }
             if runtime
@@ -534,12 +542,9 @@ impl Scheduler {
                 .is_some_and(|deadline| deadline <= self.now)
             {
                 if runtime.spec.timing == TimingClass::History {
-                    let history_ready = runtime
-                        .spec
-                        .history_source
-                        .as_ref()
-                        .is_none_or(|source| source_samples.get(source).copied() == Some(true));
-                    if history_ready && let Some(deadline) = runtime.nominal_due {
+                    if ready_histories.contains(id)
+                        && let Some(deadline) = runtime.nominal_due
+                    {
                         runtime.mark_history_pending(latest_due_at_or_before(
                             deadline,
                             runtime.spec.freshness,
@@ -668,7 +673,7 @@ impl Scheduler {
     }
 
     fn trigger(&mut self, job: JobId) {
-        if self.current_demand().contains(&job)
+        if self.is_demanded(&job)
             && let Some(runtime) = self.jobs.get_mut(&job)
             && runtime.spec.timing != TimingClass::History
         {
@@ -743,6 +748,19 @@ impl Scheduler {
                 actions.push(SchedulerAction::CancelJob { ticket, reason });
             }
         }
+    }
+
+    fn history_source_ready(&self, history: &JobRuntime) -> bool {
+        history.spec.history_source.as_ref().is_none_or(|source| {
+            self.jobs
+                .get(source)
+                .is_some_and(|runtime| runtime.has_sample)
+        })
+    }
+
+    fn is_demanded(&self, job: &JobId) -> bool {
+        self.demand
+            .demands(self.effective_presented, &self.selected_page, job)
     }
 
     fn current_demand(&self) -> BTreeSet<JobId> {
