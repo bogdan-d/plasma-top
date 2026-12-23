@@ -17,7 +17,7 @@ impl<C: CommandRunner, D: DbusFacade> WorkerState<C, D> {
         let mut rendered_page = None;
         let (completion, notification_ready, notifications) = match ticket.job.kind {
             JobKind::PageCommand => {
-                self.execute_page_command(&ticket, &input.active, clock, &mut rendered_page)
+                self.execute_page_command(&ticket, &input.active, roots, clock, &mut rendered_page)
             }
             JobKind::PageRender => {
                 rendered_page = Some(render_page_cached(

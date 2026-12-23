@@ -16,11 +16,12 @@ use crate::domain::boundary::{ClockSnapshot, CommandRunner, DbusFacade, Filesyst
 use crate::domain::readings::{DisplaySnapshot, HardwareInventory, MetricSample};
 use crate::page_commands::{
     Page, PageCommandAttempt, PageCommandCache, PageSource, attempt_command_with_state_and_clock,
+    listening_sockets,
 };
 use crate::profiling::ProfileSession;
 use crate::scheduler::{
     CompletionKind, ConfigGeneration, InventoryGeneration, JobId, JobKind, JobTicket, OwnerId,
-    RescanKind, RunId, SourceIdentity,
+    PageId, RescanKind, RunId, SourceIdentity,
 };
 #[cfg(feature = "nvml")]
 use crate::sensors::gpu_nvidia;
@@ -504,6 +505,7 @@ impl<C: CommandRunner, D: DbusFacade> WorkerState<C, D> {
         &mut self,
         ticket: &JobTicket,
         active: &[Page],
+        roots: &FilesystemRoots,
         clock: &ProductionClock,
         rendered_page: &mut Option<String>,
     ) -> (CompletionKind, bool, DisplaySnapshot) {
@@ -514,6 +516,15 @@ impl<C: CommandRunner, D: DbusFacade> WorkerState<C, D> {
                 DisplaySnapshot::default(),
             );
         };
+        let sockets = (page.id == PageId::Connections.as_id())
+            .then(|| listening_sockets(&roots.proc_root))
+            .flatten();
+        if sockets.as_ref().is_some_and(|sockets| {
+            self.command_cache
+                .connections_current(sockets, clock.snapshot().monotonic)
+        }) {
+            return (CompletionKind::Captured, false, DisplaySnapshot::default());
+        }
         let lookup = super::super::executable_lookup();
         let mut capture_clock = || clock.snapshot().monotonic;
         let mut runner = DynRunner(&mut self.commands);
@@ -524,6 +535,7 @@ impl<C: CommandRunner, D: DbusFacade> WorkerState<C, D> {
             &mut self.command_cache,
             &mut capture_clock,
         );
+        self.command_cache.record_connections_sockets(sockets);
         *rendered_page = None;
         (
             match attempt {
@@ -587,8 +599,7 @@ fn page_for_job(job: &JobId, active: &[Page]) -> Option<Page> {
         return None;
     };
     active.iter().copied().find(|page| {
-        crate::scheduler::PageId::from_id(page.id) == *page_id
-            && matches!(page.source, PageSource::Command(_))
+        PageId::from_id(page.id) == *page_id && matches!(page.source, PageSource::Command(_))
     })
 }
 

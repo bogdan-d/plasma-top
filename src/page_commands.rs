@@ -1,5 +1,6 @@
 //! Tooltip page registry, command execution, and command-page formatting.
 
+use std::cell::LazyCell;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -9,6 +10,8 @@ use std::time::Duration;
 use crate::domain::boundary::{BoundaryError, CommandRunner, CommandStatus};
 use crate::domain::readings::MetricSample;
 
+mod sockets;
+pub(crate) use sockets::listening_sockets;
 mod terminal;
 use terminal::{strip_sgr, strip_terminal_noise, wrap_visible};
 
@@ -206,6 +209,8 @@ pub struct PageCommandOwnerState {
     pub last_failure: Option<String>,
     /// Current owner status.
     pub status: PageCommandStatus,
+    /// Listening sockets seen just before `latest` was captured; only the connections page records them.
+    sockets: Option<String>,
 }
 
 impl PageCommandOwnerState {
@@ -568,6 +573,12 @@ pub fn text_width(text: &str) -> usize {
 /// Formats `ss -4tlnp` output into the two-column connections page.
 #[must_use]
 pub fn format_connections(text: &str, min_width: usize, env: &PageEnvironment) -> (String, usize) {
+    let services = LazyCell::new(|| {
+        env.services_text
+            .clone()
+            .or_else(|| fs::read_to_string("/etc/services").ok())
+            .unwrap_or_default()
+    });
     let mut rows = Vec::new();
     for line in text.split('\n') {
         if line.trim().is_empty() || line.starts_with("State") || line.starts_with("Netid") {
@@ -597,7 +608,7 @@ pub fn format_connections(text: &str, min_width: usize, env: &PageEnvironment) -
         }
 
         rows.push((
-            service_for_port(addr, env).unwrap_or_else(|| String::from("-")),
+            service_for_port(addr, || services.as_str()).unwrap_or_else(|| String::from("-")),
             String::from(addr),
             true,
         ));
@@ -862,42 +873,25 @@ fn proc_name(comm: &str, pid: u32, proc_root: &Path) -> String {
     String::from(comm)
 }
 
-fn service_for_port(addr: &str, env: &PageEnvironment) -> Option<String> {
+fn service_for_port<'a>(addr: &str, services: impl FnOnce() -> &'a str) -> Option<String> {
     let (_, port_text) = addr.rsplit_once(':')?;
     let port = port_text.trim().parse::<u16>().ok()?;
     if let Some((_, name)) = PORT_DAEMON.iter().find(|(known, _)| *known == port) {
         return Some(String::from(*name));
     }
-
-    let services = if let Some(text) = &env.services_text {
-        text.clone()
-    } else {
-        fs::read_to_string("/etc/services").ok()?
-    };
-    parse_service_name(port, &services)
+    parse_service_name(port, services())
 }
 
 fn parse_service_name(port: u16, services: &str) -> Option<String> {
-    for line in services.lines() {
-        let line = line.split('#').next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
+    let port_proto = format!("{port}/tcp");
+    // The file runs to thousands of lines, so only lines mentioning the port are parsed.
+    services.match_indices(&port_proto).find_map(|(at, _)| {
+        let start = services[..at].rfind('\n').map_or(0, |newline| newline + 1);
+        let line = services[start..].lines().next()?.split('#').next()?;
         let mut fields = line.split_whitespace();
-        let Some(name) = fields.next() else {
-            continue;
-        };
-        let Some(port_proto) = fields.next() else {
-            continue;
-        };
-        let Some((port_text, protocol)) = port_proto.split_once('/') else {
-            continue;
-        };
-        if protocol == "tcp" && port_text.parse::<u16>().ok() == Some(port) {
-            return Some(String::from(name));
-        }
-    }
-    None
+        let name = fields.next()?;
+        (fields.next()? == port_proto).then(|| String::from(name))
+    })
 }
 
 #[cfg(all(test, feature = "test-support"))]

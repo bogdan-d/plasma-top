@@ -729,7 +729,7 @@ fn connection_helpers_degrade_for_missing_process_and_unknown_service() {
     };
 
     assert_eq!(proc_name("python3", 9999, &env.proc_root), "python3");
-    assert_eq!(service_for_port("127.0.0.1:49152", &env), None);
+    assert_eq!(service_for_port("127.0.0.1:49152", || ""), None);
     assert_eq!(
         format_connections("malformed\n", 30, &env),
         (text_to_mono_html("no listening sockets"), 30)
