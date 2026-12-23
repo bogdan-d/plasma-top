@@ -4,20 +4,9 @@ use super::*;
 use crate::domain::boundary::{CommandOutput, CommandStatus};
 use crate::test_support::FakeCommandRunner;
 use std::cell::Cell;
-use std::process;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 fn temp_dir(label: &str) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("time")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "plasma-top-page-tests-{label}-{}-{unique}",
-        process::id()
-    ));
-    fs::create_dir_all(&path).expect("create temp dir");
-    path
+    crate::test_temp::unique_temp_dir(&format!("page-tests-{label}"))
 }
 
 fn ok_output(program: &str, stdout: &[u8]) -> CommandOutput {

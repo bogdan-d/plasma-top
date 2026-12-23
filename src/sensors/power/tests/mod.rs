@@ -4,6 +4,7 @@ use crate::domain::boundary::{
     BusKind, DbusOutput, DbusRequest, UdisksManagedObject, UdisksSmartKind, UpowerDeviceProperties,
 };
 use crate::test_support::FakeDbus;
+use crate::test_temp::unique_temp_dir;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -108,14 +109,9 @@ struct TempTree {
 
 impl TempTree {
     fn new() -> Self {
-        let unique = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let root =
-            std::env::temp_dir().join(format!("plasma-top-power-{}-{unique}", std::process::id(),));
-        fs::create_dir_all(&root).expect("temp root");
-        Self { root }
+        Self {
+            root: unique_temp_dir("power"),
+        }
     }
 
     fn sys(&self) -> PathBuf {

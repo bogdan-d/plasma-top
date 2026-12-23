@@ -21,7 +21,7 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, UNIX_EPOCH};
 
 use crate::config::{Config, Mounts, Section, Surface};
 use crate::domain::boundary::{
@@ -46,6 +46,7 @@ use super::{
     collect_with_notifications, cpu, detect_net_device, discover_hardware, disk, gpu_intel, memory,
     needs_periph_rescan, process, rescan_peripherals, sample_due, timed,
 };
+use crate::test_temp::unique_temp_dir;
 
 #[derive(Default)]
 struct TestOwners {
@@ -97,16 +98,9 @@ struct TempTree {
 
 impl TempTree {
     fn new() -> Self {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let root = std::env::temp_dir().join(format!(
-            "plasma-top-collector-{}-{unique}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&root).expect("temp root");
-        Self { root }
+        Self {
+            root: unique_temp_dir("collector"),
+        }
     }
 
     fn proc(&self) -> PathBuf {

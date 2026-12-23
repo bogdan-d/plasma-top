@@ -1,11 +1,9 @@
 use super::*;
 
+use crate::test_temp::unique_temp_dir;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
-
-static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);
+use std::time::UNIX_EPOCH;
 
 fn clock_at(seconds: u64) -> ClockSnapshot {
     ClockSnapshot {
@@ -20,19 +18,9 @@ struct TempTree {
 
 impl TempTree {
     fn new() -> Self {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or(Duration::ZERO)
-            .as_nanos();
-        let sequence = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "plasma-top-disk-{}-{unique}-{sequence}",
-            std::process::id()
-        ));
-        if let Err(error) = fs::create_dir_all(&root) {
-            panic!("failed to create temp root {}: {error}", root.display());
+        Self {
+            root: unique_temp_dir("disk"),
         }
-        Self { root }
     }
 
     fn path(&self) -> &Path {

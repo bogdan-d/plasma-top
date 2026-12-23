@@ -38,6 +38,8 @@ pub mod sensors;
 
 #[cfg(feature = "test-support")]
 pub mod test_support;
+#[cfg(test)]
+mod test_temp;
 
 use std::ffi::OsString;
 

@@ -3,10 +3,11 @@ use super::*;
 use std::collections::VecDeque;
 use std::fs;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 use crate::domain::boundary::{BoundaryError, CommandOutput};
 use crate::test_support::FakeCommandRunner;
+use crate::test_temp::unique_temp_dir;
 
 #[derive(Default)]
 struct FakeNvml {
@@ -37,18 +38,7 @@ struct TempTree(PathBuf);
 
 impl TempTree {
     fn new() -> Self {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or(Duration::ZERO)
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "plasma-top-gpu-nvidia-{}-{unique}",
-            std::process::id()
-        ));
-        if let Err(error) = fs::create_dir_all(&root) {
-            panic!("failed to create {}: {error}", root.display());
-        }
-        Self(root)
+        Self(unique_temp_dir("gpu-nvidia"))
     }
 
     fn write(&self, relative: &str, value: &str) {

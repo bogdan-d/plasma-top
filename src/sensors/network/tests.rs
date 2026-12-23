@@ -2,10 +2,10 @@ use super::*;
 
 use std::fs;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::domain::boundary::CommandRunner;
 use crate::test_support::{FakeClock, FakeCommandRunner};
+use crate::test_temp::unique_temp_dir;
 
 struct TempTree {
     root: PathBuf,
@@ -13,18 +13,9 @@ struct TempTree {
 
 impl TempTree {
     fn new() -> Self {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or(Duration::ZERO)
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "plasma-top-network-{}-{unique}",
-            std::process::id()
-        ));
-        if let Err(error) = fs::create_dir_all(&root) {
-            panic!("failed to create temp root {}: {error}", root.display());
+        Self {
+            root: unique_temp_dir("network"),
         }
-        Self { root }
     }
 
     fn path(&self) -> &Path {

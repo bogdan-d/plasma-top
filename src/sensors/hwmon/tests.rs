@@ -1,7 +1,7 @@
 use super::*;
 
+use crate::test_temp::unique_temp_dir;
 use std::fs;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 struct TempTree {
     root: PathBuf,
@@ -9,16 +9,9 @@ struct TempTree {
 
 impl TempTree {
     fn new() -> Self {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or(Duration::ZERO)
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("plasma-top-hwmon-{}-{unique}", std::process::id()));
-        if let Err(error) = fs::create_dir_all(&root) {
-            panic!("failed to create temp root {}: {error}", root.display());
+        Self {
+            root: unique_temp_dir("hwmon"),
         }
-        Self { root }
     }
 
     fn path(&self) -> &Path {
