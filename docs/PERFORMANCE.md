@@ -59,9 +59,10 @@ The scheduler models hidden, presented-main, and selected-page demand from the p
 
 - `processes` uses a page-owned `/proc` diff sample while selected; panel process data has a separate 15-second freshness budget.
 - `cpu_cores` sampling and history run only while that page is selected and presented by scheduler input.
-- `connections` runs `ss` only while selected.
+- `connections` runs `ss` only while selected, and reuses its output for up to 15 seconds while `/proc/net/tcp` lists the same listening sockets. `ss -p` walks every process's file descriptors, so an unchanged table avoids nearly all of the page's cost.
 - `fastfetch` runs only while selected and has a 30-second freshness budget.
-- `graphs` rasterizes PNGs only while selected; required histories are sampled while the page is configured.
+- `graphs` rasterizes PNGs only while selected; required histories are sampled while the page is configured. Each display tick renders the page once, after the history jobs started by that tick finish. Do not prefetch this render: history jobs can run on a different phase from the display, and an earlier render then publishes a second full frame every tick.
+- Chart PNGs use DEFLATE level 1. Level 9 took about 30 times longer for images roughly 30% smaller, which matters little on the local bus.
 
 A `StepPage` call wakes the daemon loop at once. A page change updates demand and targets republished tooltip HTML in under 100 ms without waiting for `display.poll_interval` or running unrelated work.
 
