@@ -157,9 +157,8 @@ LibConfig.FormKCM {
 	LibConfig.Heading {
 		text: i18n("Main tooltip")
 	}
-	QQC2.Label {
-		text: i18n("Choose the sections and readings on the first tooltip page. Rows without a usable reading may be hidden. Use Up and Down to set display order.")
-		wrapMode: Text.WordWrap
+	LibConfig.WrappedLabel {
+		text: i18n("Choose the sections and readings on the main stats page. Rows without a usable reading may be hidden. Use Up and Down to set display order.")
 	}
 	ColumnLayout {
 		Layout.fillWidth: true
@@ -252,15 +251,13 @@ LibConfig.FormKCM {
 			onClicked: root.load()
 		}
 	}
-	QQC2.Label {
+	LibConfig.WrappedLabel {
 		text: root.statusText
 		textFormat: Text.PlainText
-		wrapMode: Text.WordWrap
 		Accessible.role: Accessible.StaticText
 	}
-	QQC2.Label {
+	LibConfig.WrappedLabel {
 		text: i18n("Section titles and machine-specific overrides remain editable in config.toml and machines.toml.")
-		wrapMode: Text.WordWrap
 	}
 
 	Component.onCompleted: load()

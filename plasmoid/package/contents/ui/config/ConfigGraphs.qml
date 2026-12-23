@@ -138,7 +138,7 @@ LibConfig.FormKCM {
 	LibConfig.Heading {
 		text: i18n("Graphs")
 	}
-	QQC2.Label {
+	LibConfig.WrappedLabel {
 		text: i18n("Choose which charts appear and move them into display order. GPU, NPU, and network charts appear only when their sources are available. The temperature chart shows CPU and GPU sensors together where supported.")
 		wrapMode: Text.WordWrap
 	}
@@ -215,13 +215,13 @@ LibConfig.FormKCM {
 			onClicked: root.load()
 		}
 	}
-	QQC2.Label {
+	LibConfig.WrappedLabel {
 		text: root.statusText
 		textFormat: Text.PlainText
 		wrapMode: Text.WordWrap
 		Accessible.role: Accessible.StaticText
 	}
-	QQC2.Label {
+	LibConfig.WrappedLabel {
 		text: i18n("The history interval is shared with sparklines and is set on the Daemon page. Chart colors and height use the built-in style.")
 		wrapMode: Text.WordWrap
 	}
