@@ -482,6 +482,8 @@ impl RuntimeState {
             }
             OwnerId::Memory => {
                 self.readings.mem_usage != readings.mem_usage
+                    || self.readings.mem_used_gib != readings.mem_used_gib
+                    || self.readings.mem_total_gib != readings.mem_total_gib
                     || self.readings.mem_history != readings.mem_history
             }
             OwnerId::Network => {
@@ -637,6 +639,14 @@ impl RuntimeState {
                         || reason == PublishReason::TooltipActivated =>
                 {
                     html.clone()
+                }
+                // These reasons do not turn the page, and the render they request publishes itself, so an empty page here would only flash.
+                _ if matches!(
+                    reason,
+                    PublishReason::DisplayDeadline | PublishReason::ConfigChanged
+                ) =>
+                {
+                    return;
                 }
                 _ => self.pending_page(index),
             }

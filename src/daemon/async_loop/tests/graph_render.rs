@@ -126,8 +126,13 @@ fn display_deadline_keeps_visible_graph_until_replacement_is_ready() {
     state.render_generation = 2;
     publish(&mut state, 2, PublishReason::DisplayDeadline);
     assert!(state.selected_graph_needs_render());
+    // A reload or width change drops the rendered graph; its replacement is on the way.
+    state.rendered_graph = None;
+    publish(&mut state, 3, PublishReason::ConfigChanged);
+    publish(&mut state, 4, PublishReason::DisplayDeadline);
+    assert!(state.selected_graph_needs_render());
     state.rendered_graph = Some((PageId::Graphs, 2, String::from("next graph")));
-    publish(&mut state, 3, PublishReason::TooltipRefresh);
+    publish(&mut state, 5, PublishReason::TooltipRefresh);
 
     assert_eq!(
         sink.frames(),
@@ -726,5 +731,38 @@ fn graph_render_cancels_for_source_replacement_and_shutdown() {
     assert!(shutdown.actions.iter().any(|action| {
         matches!(action, SchedulerAction::CancelJob { ticket, .. } if ticket == &replacement)
     }));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn memory_legend_change_alone_needs_a_new_graph() {
+    let (root, paths, mut state, mut scheduler, mut tickets) = graph_fixture("graph-memory-legend");
+    state.readings.mem_usage = Some(24);
+    state.readings.mem_used_gib = Some(31);
+    let (decision, _result) = oneshot::channel();
+    handle_completion(
+        completion_with_readings(
+            take_ticket(&mut tickets, JobKind::Memory),
+            DisplaySnapshot {
+                mem_usage: Some(24),
+                mem_used_gib: Some(32),
+                ..DisplaySnapshot::default()
+            },
+            None,
+            1,
+            decision,
+        ),
+        &mut scheduler,
+        &mut state,
+        &FilesystemRoots::default(),
+        &paths,
+        &ProductionClock::default(),
+        ClockSnapshot::default(),
+        SchedulerTime::ZERO,
+        &mut VecDeque::new(),
+        &mut VecDeque::new(),
+        &DispatchValidity::default(),
+    );
+    assert_eq!(state.render_generation, 2);
     let _ = fs::remove_dir_all(root);
 }

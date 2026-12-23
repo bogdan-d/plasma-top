@@ -394,6 +394,24 @@ fn diff_jobs_are_marked_as_counters() {
 }
 
 #[test]
+fn graphs_page_render_is_triggered_rather_than_prefetched() {
+    let mut cfg = Config::default();
+    cfg.pages.order = vec![String::from("graphs")];
+    let config = scheduler_config(
+        &cfg,
+        &HardwareInventory::default(),
+        Path::new("/missing-proc"),
+        ConfigGeneration(1),
+    );
+    let render = config
+        .jobs
+        .iter()
+        .find(|spec| spec.id.kind == JobKind::PageRender)
+        .expect("graphs render job");
+    assert_eq!(render.timing, TimingClass::Triggered);
+}
+
+#[test]
 fn graphs_without_route_demand_discovery_reconciliation() {
     let mut cfg = without_notifications(Config::default());
     cfg.panel.sections.clear();
