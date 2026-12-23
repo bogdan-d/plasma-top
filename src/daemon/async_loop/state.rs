@@ -62,6 +62,8 @@ pub(super) struct RuntimeState {
     pub(super) rendered_graph: Option<(PageId, u64, String)>,
     pub(super) graph_render_requested: Option<(RunId, u64)>,
     pub(super) first_paint_published: bool,
+    /// A published tick owes the graphs page one render, released once that tick's history points are in.
+    pub(super) graph_refresh_due: bool,
     pub(super) resolved_mounts: Vec<String>,
     pub(super) boot_pending: BTreeSet<&'static str>,
     pub(super) last_committed: BTreeMap<OwnerId, RunId>,
@@ -134,6 +136,7 @@ impl RuntimeState {
             rendered_graph: None,
             graph_render_requested: None,
             first_paint_published: false,
+            graph_refresh_due: false,
             resolved_mounts: vec![String::from("/")],
             boot_pending: BTreeSet::from([
                 "battery_sys",

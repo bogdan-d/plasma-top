@@ -24,7 +24,7 @@ fn graph_scheduler_config() -> SchedulerConfig {
     }
 }
 
-fn graph_fixture(
+pub(super) fn graph_fixture(
     label: &str,
 ) -> (
     PathBuf,
@@ -68,7 +68,7 @@ fn graph_fixture(
     (root, paths, state, scheduler, tickets)
 }
 
-fn completion_with_readings(
+pub(super) fn completion_with_readings(
     ticket: JobTicket,
     readings: DisplaySnapshot,
     rendered_page: Option<&str>,

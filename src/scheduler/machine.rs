@@ -359,6 +359,12 @@ impl Scheduler {
                 .get(&ticket.job)
                 .is_some_and(|runtime| runtime.in_flight.as_ref() == Some(ticket))
     }
+    pub(crate) fn history_in_flight(&self) -> bool {
+        self.jobs.values().any(|runtime| {
+            runtime.spec.timing == TimingClass::History && runtime.in_flight.is_some()
+        })
+    }
+
 
     fn is_cancelling_ticket(&self, ticket: &JobTicket) -> bool {
         self.cancelling.get(&ticket.run_id) == Some(ticket)
@@ -368,6 +374,14 @@ impl Scheduler {
     pub(crate) fn has_sample(&self, job: &JobId) -> bool {
         self.jobs.get(job).is_some_and(|runtime| runtime.has_sample)
     }
+    #[cfg(test)]
+    pub(crate) fn in_flight_ticket(&self, kind: super::model::JobKind) -> Option<JobTicket> {
+        self.jobs
+            .values()
+            .filter_map(|runtime| runtime.in_flight.clone())
+            .find(|ticket| ticket.job.kind == kind)
+    }
+
 
     #[cfg(test)]
     pub(crate) fn notifications_armed(&self) -> bool {

@@ -32,6 +32,13 @@ impl Default for ProductionClock {
 }
 
 impl ProductionClock {
+    #[cfg(test)]
+    pub(crate) fn started_ago(elapsed: std::time::Duration) -> Self {
+        Self {
+            origin: Instant::now() - elapsed,
+        }
+    }
+
     /// Samples monotonic and wall clocks once.
     #[must_use]
     pub fn snapshot(&self) -> ClockSnapshot {

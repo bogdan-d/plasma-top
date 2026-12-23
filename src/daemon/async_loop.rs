@@ -25,7 +25,7 @@ use crate::profiling::{
     ProfileSession, ProfileStimuli, ProfileStimulusConfig, ProfileStimulusState,
 };
 use crate::scheduler::{
-    InventoryUpdate, JobKind, OwnerId, PageId, RefreshTrigger, Scheduler, SchedulerAction,
+    InventoryUpdate, JobId, JobKind, OwnerId, PageId, RefreshTrigger, Scheduler, SchedulerAction,
     SchedulerEvent, SchedulerTime, Transition,
 };
 use crate::sensors::{discover_local_hardware, discover_local_hardware_attempt};
@@ -566,22 +566,14 @@ fn request_selected_graph(
     if selected != PageId::Graphs {
         return;
     }
-    if let Some(job) = state
-        .scheduler_config()
-        .jobs
-        .into_iter()
-        .find(|spec| spec.id.kind == JobKind::PageRender)
-        .map(|spec| spec.id)
-    {
-        enqueue(
-            actions,
-            scheduler.handle(SchedulerEvent::RefreshTriggered {
-                at: now(clock),
-                job,
-                trigger: RefreshTrigger::Signal,
-            }),
-        );
-    }
+    enqueue(
+        actions,
+        scheduler.handle(SchedulerEvent::RefreshTriggered {
+            at: now(clock),
+            job: JobId::singleton(OwnerId::Page, JobKind::PageRender),
+            trigger: RefreshTrigger::Signal,
+        }),
+    );
 }
 
 /// Identity of the in-process stimulus client used by timed profiling.

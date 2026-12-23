@@ -12,7 +12,17 @@ pub(super) fn drain_actions(
     notification_sender: &mpsc::Sender<NotificationPayload>,
     validity: &DispatchValidity,
 ) -> Result<()> {
-    while let Some(action) = actions.pop_front() {
+    loop {
+        let Some(action) = actions.pop_front() else {
+            if state.graph_refresh_due && !scheduler.history_in_flight() {
+                state.graph_refresh_due = false;
+                if state.selected_graph_needs_render() {
+                    request_selected_graph(scheduler, state, clock, actions);
+                    continue;
+                }
+            }
+            break;
+        };
         match action {
             SchedulerAction::StartJob { ticket } => {
                 if scheduler.is_current_ticket(&ticket) {
@@ -133,12 +143,7 @@ pub(super) fn drain_actions(
                 ) {
                     prepend(actions, acknowledgement);
                 }
-                let graph_start_queued = actions.iter().any(|action| {
-                    matches!(action, SchedulerAction::StartJob { ticket } if ticket.job.kind == JobKind::PageRender)
-                });
-                if tooltip && !graph_start_queued && state.selected_graph_needs_render() {
-                    request_selected_graph(scheduler, state, clock, actions);
-                }
+                state.graph_refresh_due |= tooltip;
             }
             SchedulerAction::EvaluateNotifications { ticket } => {
                 if let Some(sample) = state.notification_samples.remove(&ticket.run_id) {

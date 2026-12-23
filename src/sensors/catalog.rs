@@ -508,7 +508,11 @@ impl<'a> Catalog<'a> {
                 BTreeSet::from([self.page_command(PageId::Fastfetch, Duration::from_secs(30))])
             }
             PageId::Graphs => {
-                BTreeSet::from([self.fast_singleton(OwnerId::Page, JobKind::PageRender)])
+                // Rendering ahead of the display deadline would only be repeated once that tick's history points land.
+                BTreeSet::from([self.insert(JobSpec::triggered(
+                    JobId::singleton(OwnerId::Page, JobKind::PageRender),
+                    self.cfg.display.poll_interval.duration(),
+                ))])
             }
             PageId::Main | PageId::Other(_) => BTreeSet::new(),
         }

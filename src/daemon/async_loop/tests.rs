@@ -37,6 +37,8 @@ mod completion_tests;
 mod control_tests;
 #[path = "tests/graph_render.rs"]
 mod graph_render_tests;
+#[path = "tests/graph_tick.rs"]
+mod graph_tick_tests;
 #[path = "tests/integration.rs"]
 mod integration;
 #[path = "tests/reload.rs"]
