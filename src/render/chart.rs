@@ -35,6 +35,9 @@ pub const TEAL_FILL: RGBA = (26, 188, 156, 70);
 /// Red overlay line used by network-upload charts.
 pub const RED_LINE: RGBA = (231, 76, 60, 255);
 
+/// Charts are redrawn every poll and only cross the local bus, so encoding speed outweighs the last bytes: level 9 costs about 30 times more than level 1 here.
+const DEFLATE_LEVEL: u8 = 1;
+
 const DIGIT_WIDTH: usize = 3;
 const DIGIT_HEIGHT: usize = 5;
 const DEFAULT_GRID_LEVELS: &[f64] = &[0.0, 25.0, 50.0, 75.0, 100.0];
@@ -244,7 +247,7 @@ fn encode_png(width: usize, height: usize, pixels: &[u8]) -> Vec<u8> {
         raw.extend_from_slice(row);
     }
 
-    let compressed = compress_to_vec_zlib(&raw, 9);
+    let compressed = compress_to_vec_zlib(&raw, DEFLATE_LEVEL);
     let mut out = Vec::with_capacity(8 + 12 + 13 + 12 + compressed.len() + 12);
     out.extend_from_slice(b"\x89PNG\r\n\x1a\n");
     append_chunk(&mut out, *b"IHDR", &ihdr_bytes(width, height));
@@ -279,16 +282,26 @@ fn append_chunk(out: &mut Vec<u8>, tag: [u8; 4], data: &[u8]) {
     out.extend_from_slice(&crc32(&crc_input).to_be_bytes());
 }
 
-fn crc32(bytes: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &byte in bytes {
-        crc ^= u32::from(byte);
-        for _ in 0..8 {
-            let mask = 0u32.wrapping_sub(crc & 1);
-            crc = (crc >> 1) ^ (0xedb8_8320 & mask);
+const CRC_TABLE: [u32; 256] = {
+    let mut table = [0; 256];
+    let mut index = 0;
+    while index < table.len() {
+        let mut crc = index as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            crc = (crc >> 1) ^ (0xedb8_8320 & 0u32.wrapping_sub(crc & 1));
+            bit += 1;
         }
+        table[index] = crc;
+        index += 1;
     }
-    !crc
+    table
+};
+
+fn crc32(bytes: &[u8]) -> u32 {
+    !bytes.iter().fold(u32::MAX, |crc, &byte| {
+        (crc >> 8) ^ CRC_TABLE[usize::from(crc as u8 ^ byte)]
+    })
 }
 
 fn curve_yf(series: &[f64], plot_width: usize, floor_y: usize, span: usize, vmax: f64) -> Vec<f64> {
