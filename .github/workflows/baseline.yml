@@ -45,6 +45,9 @@ jobs:
       - name: cargo test
         run: cargo test --all-targets --all-features
 
+      - name: cargo test (doc examples)
+        run: cargo test --doc --all-features
+
       - name: cargo doc
         run: cargo doc --no-deps
 

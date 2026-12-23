@@ -41,6 +41,7 @@ type QueuedCommandResult = Result<CommandOutput, BoundaryError>;
 ///         status: CommandStatus::Exit(0),
 ///         stdout: b"[]".to_vec(),
 ///         stderr: Vec::new(),
+///         truncation: Default::default(),
 ///     },
 /// );
 ///

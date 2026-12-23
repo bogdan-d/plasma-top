@@ -20,6 +20,7 @@ cargo fmt -- --check
 cargo check --all-targets --all-features
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-targets --all-features
+cargo test --doc --all-features
 cargo doc --no-deps
 tools/repository_gate.sh
 bash -n install.sh uninstall.sh packaging/aur/PKGBUILD \
